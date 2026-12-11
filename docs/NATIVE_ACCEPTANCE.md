@@ -42,6 +42,41 @@ isolation, provider service availability, arbitrary hooks/extensions, all versio
 or every authentication flow. Gemini continuation remains unverified; Copilot
 continuation remains disabled because no working installed CLI was found.
 
+## Herdr 0.1.21 (0.2.0-rc.1) — 2026-12-12
+
+Same method as above, with the installed Herdr 0.1.21 / core 0.1.23 under a new
+`HERDR_APP_HOME` (`.dev/a21`), `HC_SESSION=hub-native-0121`, the disposable
+`.dev/native-lab` profiles and the loopback fixture. The Hub state was a copy of
+the lab state, refreshed through the helper first; stale fingerprints were refused
+before that refresh, as designed.
+
+The launch request was the one **Continue** sends: helper `resume` RPC, then
+`launchArgs`, then `tab.new` into the window. Posted mouse messages do not reach
+GPUI, and real pointer clicks would have taken focus from the person using the
+computer, so the button itself was not clicked; its wiring to `tab.new` is covered
+by `tests/panel.test.mjs`. The audited wrapper revalidated and started each CLI.
+
+| CLI | Version | Result on 0.1.21 | Fixture request |
+|---|---|---|---|
+| Codex | 0.164.0 | Native thread resumed in the recorded cwd; `CONTINUITY_OK` | `/v1/responses`, 13 messages, history loaded |
+| OpenCode | 1.3.17 | Native session resumed; `CONTINUITY_OK` | `/v1/chat/completions`, 8 messages, history loaded |
+| Claude Code | 2.1.346 installed | Refused: executable changed; 2.1.346 is not the researched 2.1.322 | — |
+| Pi | 1.1.0 | Refused: conservative Node ownership check (other Node processes running) | — |
+| Gemini | — | Not attempted; Windows continuation remains unverified | — |
+
+Codex also sent its usual 4-message side request without history, as in the
+0.1.15 run. OpenCode raised its own update prompt despite the disable flag; it was
+dismissed with Skip.
+
+With Codex running, Herdr listed it as an agent (`app: codex`) and History showed
+**Live** on exactly the resumed conversation. After the agent ended, the shared
+ledger moved it from `live` to `closed` (provider, folder and time only) and
+**Recently closed** listed it. A real pointer click on **Dock**, made before
+pointer clicking was abandoned, created `session-hub-workspace` from 0.1.21
+`main`: header `{role:"tabs"}`, History `{panel, bare:true}` beside bare Files and
+Changes, layout options kept, `main.json` unchanged. Only processes started for
+the test were stopped afterwards.
+
 ## Real updater and backup rollback
 
 Official archives were checked against their published manifests before execution:
