@@ -1,8 +1,9 @@
 import { View } from "gpui-kit";
 import { InputState, TextareaState } from "gpui-base";
 import * as nativeBase from "gpui-base";
+import * as herdr from "herdr";
 import { appHome, readTextFile, writeTextFile, exec, run, theme, focused, spaces, nextCommand, pickFolder, knownAgents, layout, closeOverlay, props as modProps } from "herdr";
-import { safeText, requestFor, launchArgs, agentCatalog, sidebarLayout } from "./model.js";
+import { safeText, requestFor, launchArgs, agentCatalog, sidebarLayout, TESTED_HERDR, liveAgents, liveMatch, trackClosed, samePath, agentLedger, AGENTS_KEY } from "./model.js";
 import { renderPanel } from "./ui.js";
 import { initTabs, renderTabs } from "./tabs.js";
 
@@ -11,14 +12,16 @@ export default class SessionHub extends View {
     const hostProps={...modProps(),..._props};
     this.isTabHost=hostProps.role==="tabs";
     if(this.isTabHost){initTabs.call(this);return;}
-    this.overlay=hostProps.overlay;this.panel=hostProps.panel;
-    this.query = ""; this.provider = "all"; this.profile = "";
+    this.overlay=hostProps.overlay;this.panel=hostProps.panel;this.bare=hostProps.bare===true;
+    this.query = ""; this.provider = "all"; this.profile = ""; this.project = "";
+    // Palette entries open a Hub tab straight on Usage, or on the newest conversation.
+    this.openPending = hostProps.open === "latest"; this.live = []; this.closed = [];
     this.archived = false; this.removed = false; this.fullText = false; this.oldest = false;
     this.offset = 0; this.scanning = false; this.data = { rows: [], total: 0, profiles: [], statuses: [] };
     this.collapsed = {}; this.busy = false; this.error = ""; this.notice = "";
     this.detail = null; this.preview = null; this.settings = false; this.runtime = null;
     this.portable = null;
-    this.hubView = "history"; this.usagePeriod = "30d"; this.usageProvider = "all"; this.usageProfile = "";
+    this.hubView = hostProps.view === "usage" ? "usage" : "history"; this.usagePeriod = "30d"; this.usageProvider = "all"; this.usageProfile = "";
     this.usageMetric = "tokens"; this.usageBreakdown = "models"; this.usageTrim = false; this.usageModel = "";
     this.usageData = null; this.usageLoading = false; this.usagePrices = false;
     this.usageScroll = nativeBase.ScrollHandle?.new() || null;
@@ -63,13 +66,17 @@ export default class SessionHub extends View {
         if (runtime.schema !== 1 || !runtime.python || !runtime.helper || !runtime.state) throw new Error("Unsupported helper configuration");
         this.runtime = runtime;
         const version = await exec(runtime.herdr || "herdr-app", ["--version"], { timeout: 8000 });
-        this.launchCompatible = !!nativeBase.ScrollHandle && version.code === 0 && version.stdout.trim() === "herdr-app 0.1.15";
-        if (!this.launchCompatible) this.notice = "Herdr version is outside the tested SDK. History browsing is available; resume is disabled pending compatibility review.";
+        this.launchCompatible = !!nativeBase.ScrollHandle && version.code === 0 && version.stdout.trim() === TESTED_HERDR;
+        if (!this.launchCompatible) this.notice = "This Herdr version is outside the tested SDK (" + TESTED_HERDR.slice(10) + "). History browsing is available; continuing a session is disabled pending compatibility review.";
         const snapshot = requestFor(this);
         this.publishList(await this.rpc(snapshot), snapshot);
-        if (this.reloadPending && !this.busy) this.load(cx);
+        if (!this.openPending) this.afterList(cx);
       } catch (error) { this.error = safeText(error.message); }
       this.loading = false; cx.notify();
+      // "Open newest" must not open a conversation the index hasn't seen yet: scan first.
+      if (this.runtime && this.openPending && !this.busy) this.refresh(cx);
+      else if (this.runtime && this.hubView === "usage" && !this.busy) this.loadUsage(cx);
+      else if (this.reloadPending && !this.busy) this.load(cx);
     });
     cx.spawn(async cx => {
       try { this.agents = agentCatalog(await knownAgents()); }
@@ -135,6 +142,7 @@ export default class SessionHub extends View {
         const snapshot = request.action === "list" ? request : requestFor(this);
         const data = request.action === "list" ? result : await this.rpc(snapshot);
         this.publishList(data, snapshot);
+        if (!this.scanning) this.afterList(cx);
       } catch (error) { this.error = safeText(error.message, 500); }
       finally {
         this.finishOperation(cx);
@@ -154,6 +162,54 @@ export default class SessionHub extends View {
     this.data = data;
     this.reloadPending = false;
     if (this.detail) this.detail = data.rows.find(row => row.key === this.detail.key) || null;
+  }
+  // A pending "open the newest" request (palette, or a recently closed agent) lands on the most
+  // recent listed conversation, whatever the sort order.
+  afterList(cx) {
+    if (!this.openPending || this.reloadPending) return;
+    this.openPending = false;
+    const newest = this.data.rows.reduce((best, r) => !best || (r.lastConversationAt || "") > (best.lastConversationAt || "") ? r : best, null);
+    if (newest) this.choose(newest, cx);
+  }
+  // Herdr re-renders mods when agents change. Agents gone since the last look are kept as
+  // "recently closed" in shared state, so every Hub copy (docked, dialog, tab) shows the same shelf.
+  // Every copy diffs against the shared live snapshot, not its own memory, so a copy that was hidden
+  // for a while cannot replay closures another copy already recorded or cleared. Nothing is written
+  // during `herdr-app check`, on a copy's first render, or while a machine's layout is still loading.
+  observeAgents() {
+    const live = liveAgents(herdr.agents?.() ?? [], herdr.panes?.() ?? [], herdr.spaces?.() ?? []);
+    const key = live.map(a => a.address).sort().join("|");
+    const stored = herdr.shared?.(AGENTS_KEY);
+    const loading = (herdr.machines?.() ?? []).some(m => m.layout === "loading");
+    if (this.liveKey !== undefined && key !== this.liveKey && !loading && !herdr.checking?.() && herdr.setShared) {
+      const ledger = agentLedger(stored);
+      const next = {live: live.map(a => ({address: a.address, provider: a.provider, cwd: a.cwd})),
+        closed: trackClosed(ledger.live ?? this.live, live, ledger.closed)};
+      if (JSON.stringify(next) !== JSON.stringify(stored)) herdr.setShared(AGENTS_KEY, next);
+    }
+    this.liveKey = key; this.live = live;
+    // Validated and expired on every render; an agent that came back is no longer "closed".
+    this.closed = agentLedger(herdr.shared?.(AGENTS_KEY)).closed.filter(c => !live.some(a => a.provider === c.provider && samePath(a.cwd, c.cwd)));
+  }
+  liveFor(row) { return liveMatch(row, this.data.rows, this.live); }
+  goToAgent(agent, cx) {
+    run("agent.focus", { terminal: agent.terminal });
+    if (this.overlay) closeOverlay(this.overlay);
+    cx.notify();
+  }
+  openClosed(entry, cx) {
+    if (this.busy) return;
+    this.hubView = "history"; this.settings = false; this.detail = null;
+    this.provider = entry.provider; this.project = entry.cwd; this.profile = "";
+    this.query = ""; this.search.set_value(""); this.archived = false; this.removed = false; this.oldest = false; this.offset = 0;
+    this.openPending = true;
+    // The agent may have written a conversation the index hasn't seen: scan when the last scan predates the close.
+    if (!(Date.parse(this.data.lastScan || "") >= entry.closedAt)) this.refresh(cx);
+    else this.load(cx);
+  }
+  clearClosed(cx) {
+    const ledger = agentLedger(herdr.shared?.(AGENTS_KEY));
+    herdr.setShared?.(AGENTS_KEY, {live: ledger.live ?? [], closed: []}); this.closed = []; cx.notify();
   }
   finishOperation(cx) {
     this.busy = false;
@@ -182,7 +238,7 @@ export default class SessionHub extends View {
         else if (remaining > 0) this.notice = "This pass is finished. Refresh again to process remaining sources.";
         else this.notice = content ? "Search index updated. See Details for conversation coverage." : "History refreshed.";
       } catch (error) { this.error = safeText(error.message, 500); }
-      finally { this.finishOperation(cx); }
+      finally { this.afterList(cx); this.finishOperation(cx); }
     });
   }
   choose(row, cx) {
@@ -234,7 +290,7 @@ export default class SessionHub extends View {
           this.usageData.pending?"Some sources still need a refresh. See coverage below.":"Recorded usage refreshed. See coverage for unavailable or partial histories.";
         else if(mutationAction==="usage-price")this.notice=removingRate?"Local model rate removed. Unknown prices stay unavailable.":"Local model rates saved. Estimates have been recalculated.";
         else if(mutationAction==="usage-clear")this.notice="Numeric usage cache cleared. Local model rates are retained.";
-        if(refresh) {const request=requestFor(this);this.publishList(await this.rpc(request),request);}
+        if(refresh) {const request=requestFor(this);this.publishList(await this.rpc(request),request);this.afterList(cx);}
       } catch(error){this.error=safeText(error.message,500);}
       finally{this.usageLoading=false;this.finishOperation(cx);}
     });
@@ -343,8 +399,9 @@ export default class SessionHub extends View {
     this.notice = "An offline metadata terminal was requested. Enter the passphrase there; no transcripts are exported."; cx.notify();
   }
   resume(cx) {
-    if (!this.launchCompatible) { this.error = "Resume requires the tested Herdr 0.1.15 SDK"; cx.notify(); return; }
+    if (!this.launchCompatible) { this.error = "Continuing requires the tested Herdr SDK (" + TESTED_HERDR.slice(10) + ")"; cx.notify(); return; }
     const row = this.detail;
+    if (this.liveFor(row)?.exact) { this.error = "An agent is open in this conversation's project, probably on this conversation. Go to it instead of starting a second copy."; cx.notify(); return; }
     const space = spaces().find(s => s.id === focused()?.space && !s.machine);
     if (!space) { this.error = "Select a local Herdr space before resuming"; cx.notify(); return; }
     this.perform(cx, { action: "resume", key: row.key, profile: this.target }, (spec) => {
@@ -369,5 +426,9 @@ export default class SessionHub extends View {
     if (this.hubView === "history" && !this.activeInput && event.key === "enter" && !this.detail && this.data.rows[this.selected]) this.choose(this.data.rows[this.selected], cx);
   }
 
-  render(cx) { return this.isTabHost?renderTabs.call(this,cx):renderPanel(this, cx, theme()); }
+  render(cx) {
+    if (this.isTabHost) return renderTabs.call(this, cx);
+    this.observeAgents();
+    return renderPanel(this, cx, theme());
+  }
 }

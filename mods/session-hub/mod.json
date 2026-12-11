@@ -1,1 +1,6 @@
-{"place":"none","size":380,"focusable":true,"overlay":{"width":440,"height":0.9}}
+{"place":"none","size":380,"focusable":true,"overlay":{"width":440,"height":0.9},
+"palette":[
+{"title":"Session Hub: Search history","group":"Session Hub","command":"mod.open","args":{"name":"session-hub"},"words":"history sessions conversations resume continue claude codex pi opencode gemini"},
+{"title":"Session Hub: Open newest conversation","group":"Session Hub","command":"tab.new","args":{"name":"Session Hub","mod":"session-hub","props":{"open":"latest","bare":true}},"words":"recent last latest resume continue history"},
+{"title":"Session Hub: Usage dashboard","group":"Session Hub","command":"tab.new","args":{"name":"Usage","mod":"session-hub","props":{"view":"usage","bare":true}},"words":"tokens cost cache spending activity heatmap usage"}
+]}
