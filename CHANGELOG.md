@@ -1,5 +1,45 @@
 # Changelog
 
+## 0.2.0-rc.1 - 2026-12-12 (candidate)
+
+- Target Herdr 0.1.21. Continuation is gated to `herdr-app 0.1.21`; other versions
+  keep browsing with continuation disabled. Native continuation acceptance on
+  0.1.21 is required before 0.2.0 is marked stable.
+- Rebase the owned header adapter on Herdr 0.1.21's `sheet-tabs` (Apache-2.0).
+  Dock now recognizes the 0.1.19 layout, keeps its sheet header, hidden-tab
+  counts, Settings › Look options and window controls, and adds one History
+  button beside Files and Changes. 0.1.0's Dock failed on this layout.
+- History docks as a **bare** panel, like Files and Changes: no own border or
+  corners, a 32pt header, the layout's sheet showing through. The panel title is
+  now Session Hub, and the conversation count sits on the History view.
+- **Live**: conversations running in a Herdr pane (matched by provider, exact
+  project folder and newest conversation) show Live and offer Go to agent
+  (`agent.focus`) instead of Continue. The match is a heuristic: the helper's
+  active-process check remains what refuses a duplicate continuation. Older
+  conversations in a busy folder get a softer warning.
+- **Recently closed**: agents that exit are kept for a day (up to eight, one per
+  provider and folder) in Herdr's shared value `session-hub.agents`: provider,
+  folder and time only, never during `herdr-app check` or while a machine is
+  loading. Every Hub copy diffs against the shared live snapshot, so a copy that
+  was hidden cannot replay cleared closures. Clicking one filters to that exact
+  project (new helper `project` filter and `newestInProject` flag), scans first if
+  the index predates the close, and opens the most recent conversation regardless
+  of sort order.
+- **Command palette**: Search history (dialog), Open newest conversation and
+  Usage dashboard (full-width bare tabs via `tab.new`).
+- Pre-0.1.19 personal layouts docked by 0.1.0 keep a chrome header row.
+- Panel refresh: the History / Usage switch is the header's title; search and View
+  options share a line; providers fit one line (named when selected, by mark
+  otherwise); profile, archived and sort live in View options with clearable chips
+  for active filters; 58px rows with a `working` rail for live conversations;
+  sentence-case Usage labels with Activity rhythm right after the totals.
+- Native acceptance on Herdr 0.1.21: Codex 0.164.0 and OpenCode 1.3.17 continuity
+  passed; Live, Recently closed and Dock observed with a real agent and click.
+  Claude 2.1.346 (not researched) and Pi (conservative Node check) were refused.
+- **Activity rhythm**: a Monday-first calendar of daily tokens or known cost,
+  in theme accent quartiles, with busiest day, active days and current streak.
+  Each cell is labelled with its date and amount. Hourly ranges skip it.
+
 ## 0.1.0 - 2026-11-12
 
 - Publish the first stable release for Windows 11 x64, Herdr 0.1.15 and the five
