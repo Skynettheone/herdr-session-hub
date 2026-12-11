@@ -824,6 +824,18 @@ def list_records(store, request):
                     break
             content_keys = matches or set()
     profiles = {profile["id"]: profile for profile in store.get("profiles", [])}
+    requested = clean(request.get("project", ""), 32000)
+    project = os.path.normcase(os.path.normpath(requested)) if requested else ""
+    # The newest conversation per provider and folder, independent of filters, so the
+    # panel can tell which conversation a live Herdr agent in that folder most likely is.
+    newest = {}
+    for record in store.get("records", []):
+        if not record.get("cwd") or store.get("annotation:" + record["key"], {}).get("removed"):
+            continue
+        group = (record["provider"], os.path.normcase(os.path.normpath(record["cwd"])))
+        if (record.get("lastConversationAt") or "", record["key"]) > newest.get(group, ("", "")):
+            newest[group] = (record.get("lastConversationAt") or "", record["key"])
+    newest_keys = {key for _, key in newest.values()}
     rows = []
     for record in store.get("records", []):
         annotation = store.get("annotation:" + record["key"], {})
@@ -835,11 +847,15 @@ def list_records(store, request):
             continue
         if request.get("profile") and request["profile"] not in record["targets"]:
             continue
+        # Exact project folder (a recently closed agent's cwd). Windows folder identity ignores case and separators.
+        if project and os.path.normcase(os.path.normpath(record.get("cwd") or "")) != project:
+            continue
         hay = " ".join(str(record.get(x) or "") for x in ("title", "cwd", "nativeId")) + " " + annotation.get("alias", "")
         content_match = record["canonicalSourceIdentity"] in content_keys and content_search_allowed(record, request, profiles)
         if query and query not in unicodedata.normalize("NFKC", hay).casefold() and not content_match:
             continue
         rows.append({**record, **annotation, "receipt": store.get("receipt:" + record["key"]),
+                     "newestInProject": record["key"] in newest_keys,
                      "title": annotation.get("alias") or record.get("title") or "Untitled session"})
     rows.sort(key=lambda r: (r.get("lastConversationAt") or "", r["key"]), reverse=not request.get("oldest"))
     offset = max(0, int(request.get("offset", 0)))

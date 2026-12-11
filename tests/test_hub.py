@@ -835,6 +835,25 @@ class HubTests(unittest.TestCase):
             self.assertLess(elapsed, 5)
             print(f"PERF 10000 records: list/search page {elapsed:.3f}s")
 
+    def test_exact_project_filter_for_recently_closed_agents(self):
+        other = self.cwd.parent / (self.cwd.name + "-sibling")
+        with hub.Store(self.state) as store:
+            store.set("records", [{"key": hub.digest(n), "provider": "claude", "targets": ["p"], "nativeId": ID,
+                                   "title": "Session " + str(n), "cwd": str(cwd), "canonicalSourceIdentity": str(n),
+                                   "lastConversationAt": f"2026-10-0{n + 1}T10:00:00+00:00"}
+                                  for n, cwd in enumerate((self.cwd, other, self.cwd))])
+            # Herdr reports a live folder in its own spelling; the helper compares folder identity.
+            spelled = str(self.cwd).upper().replace("\\", "/") + "/" if os.name == "nt" else str(self.cwd)
+            page = hub.list_records(store, {"project": spelled})
+            self.assertEqual([row["title"] for row in page["rows"]], ["Session 2", "Session 0"])
+            # A sibling folder that shares a prefix is a different project.
+            self.assertEqual(hub.list_records(store, {"project": str(self.cwd)[:-1]})["total"], 0)
+            self.assertEqual(hub.list_records(store, {"project": ""})["total"], 3)
+            # Newest per provider and folder is global: a search that hides it never promotes an older row.
+            self.assertEqual([r["newestInProject"] for r in hub.list_records(store, {})["rows"]], [True, True, False])
+            older = hub.list_records(store, {"query": "Session 0"})["rows"]
+            self.assertEqual([(r["title"], r["newestInProject"]) for r in older], [("Session 0", False)])
+
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)
