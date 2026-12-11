@@ -1,3 +1,37 @@
+# Release preparation report — 2026-12-12
+
+## Windows 0.2.0-rc.1 pre-release
+
+The user explicitly authorized publication. Release
+[v0.2.0-rc.1](https://github.com/Skynettheone/herdr-session-hub/releases/tag/v0.2.0-rc.1)
+was published at **2026-12-11T22:37:18Z** as a Windows-only **pre-release** for
+Herdr 0.1.21; v0.1.0 remains the latest stable release. `version.json` keeps
+`channel: candidate` and `releaseReady: false`, so the bundle was built with
+`scripts/build-release.ps1 -AllowUnverified`.
+
+The tag targets `b12f5dc`, which adds only the release notes to tested source
+`bd13ad5`. Platform CI (Windows, Linux, macOS) and CodeQL passed on `bd13ad5`, with
+zero open code-scanning alerts. The build ran ruff, 111 helper tests (12 skipped),
+the panel tests, `herdr-app check` on Herdr 0.1.21 and the package integrity
+checks before and after a fresh extraction (59 allowlisted files). The ZIP was then
+installed into a disposable Herdr home with its bundled wheels; a sentinel layout
+was untouched.
+
+Four assets were uploaded and downloaded again for byte comparison. `SHA256SUMS.txt`
+was re-uploaded once with LF line endings so `sha256sum -c` works; its hashes did
+not change. No experimental OS assets, provider data, local state or credentials
+were uploaded.
+
+| Published asset | SHA-256 |
+|---|---|
+| herdr-session-hub-0.2.0-rc.1-windows-x64-20261211223450.zip | `b8745cd835d1baf5331d0fa1c16cba0ffc1f404062f36c84bcc142ae494a321d` |
+| herdr-session-hub-0.2.0-rc.1-windows-x64-20261211223450.zip.sha256 | `6bf229292accbd9db0c07410f3d334f06ca44a4f7e106528fc3cb5e2bbd2e8a5` |
+| SHA256SUMS.txt | `b31547171cb535ddb3b283f99e828caae4b8dad7b96f957f8e9db7ffd014aa57` |
+| RELEASE_NOTES.md | `80f18a2490aeaef3c914ce775e554583906ffcd24fc8597341c1d8ff06dd923e` |
+
+Before 0.2.0 stable: research Claude Code 2.1.346 and accept Pi continuation on
+Herdr 0.1.21 (see NATIVE_ACCEPTANCE.md).
+
 # Release preparation report — 2026-11-12
 
 ## Windows 0.1.0 publication
