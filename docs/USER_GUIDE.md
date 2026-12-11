@@ -1,6 +1,6 @@
 # Using Session Hub
 
-Version 0.1.0 stable supports Windows 11 x64 with Herdr 0.1.15. Claude, Codex,
+Version 0.1.0 stable supports Windows 11 x64 with Herdr 0.1.15. Candidate 0.2.0-rc.1 targets Herdr 0.1.21. Claude, Codex,
 Pi, OpenCode and Gemini passed native continuation with disposable histories and
 a loopback model fixture. Herdr update/rollback passed in an isolated installation.
 Linux/macOS builds are 0.1.0-experimental.1 with continuation disabled. Distinct
@@ -20,7 +20,7 @@ ports keep native provider continuation disabled pending desktop acceptance.
 
 Get the ZIP and SHA256SUMS.txt from the
 [Windows 0.1.0 release](https://github.com/Skynettheone/herdr-session-hub/releases/tag/v0.1.0).
-Python 3.14 x64, PowerShell 7, Herdr 0.1.15 and the provider CLIs must be installed separately.
+Python 3.14 x64, PowerShell 7, the Herdr version your release names (0.1.15 for 0.1.0, 0.1.21 for 0.2.x) and the provider CLIs must be installed separately.
 The offline install bundle contains pinned encryption wheels for its platform.
 Use a fresh extracted bundle. Installation validates every manifest entry and
 requires all runtime files and wheels before writing the app home. Comparing the
@@ -44,6 +44,16 @@ layout to return. Older Hub-generated left wrappers are upgraded only in the new
 copy. Custom layouts without the standard panel structure receive a clear fallback
 and can still open the 440px History dialog. Repeated docking reveals an existing
 Hub, including hidden ancestors, instead of adding another panel.
+On Herdr 0.1.19 and later, Dock copies the sheet layout (`main`) and keeps its
+header, Settings › Look options and window controls; History joins as a bare panel.
+A layout docked by 0.1.0 still opens, but it was built from the old layout: switch
+to **Herdr** (`main`) and Dock again for the new look.
+
+The command palette (Ctrl+Shift+P) lists **Session Hub: Search history** (the
+dialog), **Open newest conversation** and **Usage dashboard** (each a full-width
+tab). Open newest conversation scans approved roots first, so a conversation you
+just had is included. Herdr keeps a tab's props, so that tab reopens on the newest
+conversation after a restart; close it when you are done.
 To try it without production installation, see CONTRIBUTING.md. Do not copy only
 the mod directory: `runtime.json` must point at the configured Python helper.
 
@@ -142,7 +152,25 @@ arbitrary shell arguments are not accepted. Example, replacing these local paths
 
 Provider versions outside the researched exact CLI versions disable native launch.
 Updating the executable invalidates its stored version check. Updating Herdr outside
-0.1.15 disables launch while allowing browsing if the native APIs still load.
+the tested version (0.1.15 for 0.1.0, 0.1.21 for 0.2.x) disables launch while allowing
+browsing if the native APIs still load.
+
+### Live and recently closed
+
+Hub watches Herdr's agent list. When a running local agent's provider and live
+folder match a conversation, and it is the newest listed conversation for that
+provider and folder, the row shows **Live** and the detail offers **Go to agent**
+instead of Continue. Older conversations in that folder show a softer warning;
+Hub never guesses which one is running. An agent that exits moves to **Recently
+closed** above the list for a day (at most eight, one per provider and folder).
+Clicking it filters to that exact project, scans first when the last scan is older
+than the close, and opens the most recent conversation there; clear the project
+chip to see everything again. Live is a heuristic: what actually refuses a second
+continuation is the helper's active-process check (see Resume).
+
+The shelf and the last live snapshot are stored as provider, folder and time only,
+in Herdr's shared value `session-hub.agents` (`shared.json` in the Herdr folder).
+**Clear recently closed** empties the shelf.
 
 ## Browsing and search
 
@@ -159,7 +187,12 @@ Wide views use a history column and conversation detail side by side. A narrow
 sidebar opens the detail in place, with a Back button. Conversation previews load
 when selected; Details contains IDs/source information, and Organize contains
 aliases/archive/removal and portable metadata. The continuation action stays at
-the bottom. The profile picker and View options keep secondary filters compact.
+the bottom. The header's History / Usage switch is the panel's title. Search and
+**View options** (the `…` button beside it) share one line; providers sit on one
+line below, named when selected and shown by their mark otherwise (hover for the
+name). View options holds the profile, Archived only, Include removed, content
+search and sort. Active project, profile and archive filters stay visible as chips
+under the search, each with its own clear button.
 All surfaces, text, borders, selection and primary actions use the current
 Herdr theme's semantic colors, including community themes; no fixed light/dark
 palette is layered over them.
@@ -294,6 +327,9 @@ Herdr layouts and keys are untouched. Close any Hub pane through Herdr itself.
 Before uninstalling, select your original layout or remove the Hub pane in Herdr.
 The personal sidebar layout copy is retained because it also contains your
 workspace; remove that optional copy yourself only after choosing another layout.
+Herdr owns `shared.json`, so the uninstaller doesn't edit it: before uninstalling,
+use **Clear recently closed** if you want the `session-hub.agents` value emptied of
+folders. Any palette Usage/History tab is an ordinary Herdr tab; close it in Herdr.
 
 ## Herdr agent catalog, Gemini and Copilot
 

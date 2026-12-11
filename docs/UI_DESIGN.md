@@ -71,3 +71,69 @@ Inputs explicitly focus from their frames, including search padding. Redundant
 single-provider profile labels are omitted; meaningful account labels remain.
 Conversation/Details/Organize are adjacent text tabs. Genuine final native captures
 are `screenshots/content-search.jpg` and `screenshots/organization-form.jpg`.
+
+## Herdr 0.1.21 refresh (0.2.0-rc.1) — 2026-12-12
+
+Herdr 0.1.19 replaced the default layout: tab, header and program form one sheet,
+Files/Changes embed bare, and `sheet-tabs` draws the header. 0.1.0's Dock looked
+for the old `tabs` header and failed on it. The owned adapter in `tabs.js` is now
+the 0.1.21 `sheet-tabs` with one addition: a History button after Changes. Hidden-
+tab counts, sheet-colored active tabs, the sidebar rail/hide option and window
+controls behave exactly as shipped; the hidden-tab popup is still the shipped mod.
+
+Docked beside bare siblings, History is bare too: no border, corners or own
+background, a 32pt header without a rule, the sheet's `background` under rows. The
+panel title is **Session Hub**; the conversation count moved onto the History view
+chip, so "History" no longer appears three times stacked.
+
+New surfaces, each built from Herdr's semantic tokens:
+
+- **Live** (row) and a running banner (detail): `working` dot plus text, never color
+  alone. Go to agent uses `agent.focus`. A conversation is Live only when it is the
+  newest one for a running agent's provider and exact folder.
+- **Recently closed**: a compact surface card above the list, at most three rows,
+  hidden while a search, project or archive filter is active.
+- **Project chip**: shows the exact-folder filter and clears it.
+- **Activity rhythm**: Monday-first weeks of UTC days, `raised` for empty days and
+  `accent` at 0.28/0.5/0.74/1 opacity for quartiles. Every cell has a date/amount
+  tooltip and accessibility label. Wide panes put busiest day, active days and
+  streak beside the grid; narrow panes summarize them in one line.
+
+Gallery references (herdr.dev/gallery, 2026-12-12) and what differs here:
+Herdr Kit and Assembly line browse and resume past sessions for some providers;
+Rooms keeps "Lost agents" for Claude; Herdr ADE shows per-pane token usage. Session
+Hub joins live state and history across five providers with separate profiles,
+keeps closed agents for every provider, refuses duplicate resumes, and is the only
+readable gallery entry using the command palette. Its usage view stays offline,
+local and encrypted, with unknown prices left unknown.
+
+### Second pass: less chrome above the list
+
+Native captures showed five stacked bands before the first conversation in a
+440px docked panel. The refresh keeps Herdr's tokens and changes structure only:
+
+- The History / Usage switch moved into the header and acts as the panel's title.
+- Search and View options share one line. Providers sit on one non-wrapping,
+  scrollable line: the selected provider is named, the others show Herdr's mark
+  with the name as tooltip and accessible label. Until Herdr supplies marks, every
+  chip is named, so chips never collapse into identical placeholder glyphs.
+- Profile, Archived only, Include removed, content search and sort moved into View
+  options; the filter button reads "filters on" while any is active, and active
+  project/profile/archive filters stay visible as clearable chips. The old
+  archive toggle, labelled "History", is gone.
+- Rows are 58px. A live conversation gets a 2px `working` rail on its edge, the
+  one emphatic element in the list; Recently closed names the agent beside the
+  project.
+- Usage labels are sentence case, cards end at their content, and Activity rhythm
+  follows the totals with its three stats stacked beside the grid.
+
+Native evidence: `herdr-app check` passed on Herdr 0.1.21. In an isolated 0.1.21 /
+core 0.1.23 window with synthetic histories, the Dock-generated layout showed the
+sheet header with Files · Changes · History, the bare docked panel, the palette's
+Usage tab (`tab.new` with `{view:"usage", bare:true}`) and the Activity rhythm
+calendar (`screenshots/docked-history.png`, `screenshots/usage-activity.png`,
+`preview.png`, all re-captured after the second pass). In the continuation
+acceptance window (see NATIVE_ACCEPTANCE.md), a real Codex agent showed Live on
+its conversation, and after it ended the Recently closed shelf listed it; a real
+click on Dock produced the bare docked layout. Go to agent and reopening from the
+shelf were not clicked natively; host-mock tests cover them.

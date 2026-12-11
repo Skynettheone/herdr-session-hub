@@ -1,6 +1,6 @@
 # Herdr Session Hub
 
-Stable for Windows 11 x64 with Herdr 0.1.15. macOS and Linux are experimental,
+Release 0.1.0 is stable for Windows 11 x64 with Herdr 0.1.15; `main` is 0.2.0-rc.1 for Herdr 0.1.21. macOS and Linux are experimental,
 with native session continuation disabled. Browse, search and preview local agent
 histories in one native History and Usage panel beside Files and Changes.
 Organize without editing originals, continue verified Windows sessions in their
@@ -16,7 +16,7 @@ helper, reads explicitly configured histories and writes Hub-owned encrypted
 state. A user-requested native provider can run its own hooks/network. Hub has no
 HTTP client. Installation is not part of a review/preparation-only request.
 
-Use a matching checksum-verified bundle with CPython 3.14 and Herdr 0.1.15.
+Use a matching checksum-verified bundle with CPython 3.14 and the Herdr version it names (0.1.0: Herdr 0.1.15; 0.2.x: Herdr 0.1.21).
 Version 0.1.0 stable supports Windows x64 only. POSIX bundles are explicitly
 0.1.0-experimental.1 and keep native continuation disabled.
 Get the Windows bundle and checksums from the
@@ -36,6 +36,10 @@ backup and old runtime. Do not change existing shortcuts or shipped mods.
 
 - One History tab beside Files/Changes after an explicit Dock action. Clicking
   the tab again collapses the same panel. Installation itself uses `place=none`.
+  On Herdr 0.1.19+ the docked panel is bare, like Files and Changes.
+- Live badges and Go to agent for conversations running in Herdr panes; a
+  Recently closed shelf; three `Session Hub:` command palette entries; and an
+  Activity rhythm calendar in Usage.
 - History has search, provider/profile filters, refresh status and collapsible
   project groups. Compact rows show title, agent/profile and conversation time.
 - Wide layouts use a list/detail split; below 760 logical pixels, selection opens
@@ -70,7 +74,7 @@ local recorded limits are timestamped snapshots, not live cloud quotas.
 
 `mods/session-hub/main.js` exports a native GPUI View. `model.js`, `ui.js` and
 `usage.js` provide state/rendering; `tabs.js` is an owned Apache-2.0 adaptation of
-the pinned native header. Header props use `role: "tabs"`; the History view's
+Herdr 0.1.21's `sheet-tabs` header. Header props use `role: "tabs"`; the History view's
 `panel` prop identifies its collapsible layout block. The header never scans.
 
 The mod uses `exec` for argument-vector helper calls, `run("tab.new", …)` for
@@ -88,7 +92,10 @@ Offline wheels and platform installers accompany the mod in install bundles.
 ## Watch out
 
 - Windows continuation is verified for Claude 2.1.322, Codex 0.164.0, Pi 1.1.0,
-  OpenCode 1.3.17 and Gemini 0.49.0 with Herdr 0.1.15/core 0.1.20.
+  OpenCode 1.3.17 and Gemini 0.49.0 with Herdr 0.1.15/core 0.1.20 (0.1.0).
+  0.2.0-rc.1 gates continuation to Herdr 0.1.21: Codex 0.164.0 and OpenCode 1.3.17
+  are accepted there. Claude (2.1.346 installed, 2.1.322 researched) and Pi are
+  not, so do not label it stable.
 - Linux/macOS helper/key-store tests pass, but native Herdr GUI/context acceptance
   is pending. Continuation stays disabled there. Other architectures have no
   accepted bundle. Do not remove these guards or label an experimental port stable.
