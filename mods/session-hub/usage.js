@@ -1,6 +1,6 @@
 import { div, PathBuilder, Background } from "gpui-kit";
 import { h_flex, v_flex } from "gpui-base";
-import { providerName } from "./model.js";
+import { providerName, heatmap } from "./model.js";
 
 export function amount(value, money = false) {
   if (value === null || value === undefined || !Number.isFinite(value)) return "Unavailable";
@@ -69,10 +69,10 @@ export function renderUsage(v, cx, kit) {
   if(v.usagePrices)return pane.child(body.child(prices()));
 
   function card(label,value,note) {
-    return v_flex().min_w(0).flex_1().h(124).min_h(124).p(13).gap(6).rounded(8).bg(t.surface).border_1().border_color(t.border)
-      .child(text(label,t.muted,10.5).font_medium().h(16).flex_none())
-      .child(text(value,t.foreground,wide?23:20).font_semibold().h(31).flex_none())
-      .child(text(note||"",t.muted,10.5).h(32).flex_none());
+    return v_flex().min_w(0).flex_1().p(13).gap(4).rounded(8).bg(t.surface).border_1().border_color(t.border)
+      .child(text(label,t.muted,10.5).font_medium().flex_none())
+      .child(text(value,t.foreground,wide?23:20).font_semibold().flex_none())
+      .when(!!note,e=>e.child(text(note,t.muted,10.5).flex_none()));
   }
   function pair(a,b) {return h_flex().gap(10).items_stretch().child(a).child(b);}
   function drawChart() {
@@ -112,6 +112,38 @@ export function renderUsage(v, cx, kit) {
     })));
     return chart;
   }
+  // A calendar of daily activity: weeks across, Monday first. Accent opacity marks quartiles of the busiest
+  // day; every cell also names its date and amount, so the grid never depends on color alone.
+  function activity() {
+    if(money && totals.cost===null)return null;
+    const map=heatmap(data.timeline,metric);
+    if(!map)return null;
+    const size=wide?17:11, gap=wide?4:3, shade=[0,.28,.5,.74,1];
+    const day=key=>["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"][Number(key.slice(5,7))-1]+" "+Number(key.slice(8,10));
+    const cell=(c,id)=>!c?div().size(size).flex_none():div().id(id).size(size).flex_none().rounded(wide?4:3)
+      .bg(c.level?t.accent:t.raised).when(c.level>0,e=>e.opacity(shade[c.level]))
+      .accessibility_label(day(c.key)+": "+amount(c.value,money)).tooltip(day(c.key)+" · "+amount(c.value,money));
+    const labels=v_flex().gap(gap).flex_none().pr(4).children(["Mon","","Wed","","Fri","",""].map(d=>div().h(size).flex().items_center().child(text(d,t.dim,9))));
+    const grid=h_flex().gap(gap).flex_none().child(labels)
+      .children(map.weeks.map((week,w)=>v_flex().gap(gap).flex_none().children(Array.from({length:7},(_,d)=>cell(week[d],"heat-"+w+"-"+d)))));
+    const legend=h_flex().gap(4).items_center().child(text("Less",t.dim,10))
+      .children(shade.map((o,i)=>div().size(9).rounded(2).bg(i?t.accent:t.raised).when(i>0,e=>e.opacity(o))))
+      .child(text("More",t.dim,10));
+    const peak=map.busiest?amount(map.max,money):"None";
+    const stats=[["Busiest day",map.busiest?day(map.busiest):"No activity",map.busiest?peak:""],
+      ["Active days",map.active+" of "+map.total,Math.round(map.active/map.total*100)+"% of this period"],
+      ["Current streak",map.streak+(map.streak===1?" day":" days"),map.streak?"Through the latest UTC day":"No activity on the latest day"]];
+    const box=section(money?"Spending rhythm":"Activity rhythm",money?"Known estimated cost per UTC day":"Processed tokens per UTC day");
+    if(wide) return box.child(h_flex().gap(28).items_start()
+      .child(v_flex().gap(10).min_w(0).max_w(map.weeks.length>26?"62%":"100%").overflow_hidden().child(grid).child(legend))
+      // Stats stay beside the grid they summarise, stacked, rather than spread across the pane.
+      .child(v_flex().flex_none().gap(14).children(stats.map(([label,value,note])=>v_flex().min_w(140).gap(3)
+        .child(text(label,t.muted,10.5).font_medium()).child(text(value,t.foreground,16).font_semibold()).when(!!note,e=>e.child(text(note,t.dim,10.5)))))));
+    return box.child(div().min_w(0).overflow_hidden().child(grid))
+      .child(h_flex().gap(10).flex_wrap().items_center()
+        .child(text((map.busiest?"Busiest · "+day(map.busiest)+" · ":"")+map.active+" of "+map.total+" days active"+(map.streak>1?" · "+map.streak+"-day streak":""),t.muted,10.5).flex_1())
+        .child(legend));
+  }
   function limits() {
     const box=section("Recorded provider limits","Local snapshots only. Refresh reads history; it does not contact your account.");
     const snapshots=new Map();
@@ -135,11 +167,14 @@ export function renderUsage(v, cx, kit) {
   else {
     const headline=money?amount(totals.cost,true):amount(totals.tokens);
     const coverage=totals.pricedEvents+" / "+totals.events+" events priced";
-    body.child(pair(card(money?"KNOWN EST. COST":"PROCESSED TOKENS",headline,money?coverage:amount(totals.events)+" recorded usage events"),
-      card("SESSIONS",amount(totals.sessions),"With recorded usage in this period")));
-    const metrics=[card("UNCACHED INPUT",amount(totals.input)),card("OUTPUT",amount(totals.output)),
-      card("CACHE HIT RATE",totals.cacheHit===null?"Unavailable":(totals.cacheHit*100).toFixed(1)+"%","Cache reads / read input"),
-      card("CACHE READ",amount(totals.cacheRead),totals.savings!==null?amount(totals.savings,true)+" est. savings at local rates":"Tokens served from cache")];
+    body.child(pair(card(money?"Known estimated cost":"Processed tokens",headline,money?coverage:amount(totals.events)+" recorded usage events"),
+      card("Sessions",amount(totals.sessions),"With recorded usage in this period")));
+    // The rhythm is the view's most recognisable figure: right after the totals, before the breakdowns.
+    const calendar=activity();
+    if(calendar)body.child(calendar);
+    const metrics=[card("Uncached input",amount(totals.input)),card("Output",amount(totals.output)),
+      card("Cache hit rate",totals.cacheHit===null?"Unavailable":(totals.cacheHit*100).toFixed(1)+"%","Cache reads / read input"),
+      card("Cache read",amount(totals.cacheRead),totals.savings!==null?amount(totals.savings,true)+" est. savings at local rates":"Tokens served from cache")];
     if(wide)body.child(h_flex().gap(10).items_stretch().children(metrics));else{body.child(pair(metrics[0],metrics[1]));body.child(pair(metrics[2],metrics[3]));}
     if(money)body.child(text("API-equivalent USD estimate, not your bill. "+coverage+". Unknown prices are excluded, never treated as free.",totals.pricedEvents<totals.events?t.blocked:t.muted,11.5));
     body.child(drawChart());

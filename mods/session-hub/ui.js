@@ -3,8 +3,16 @@ import { h_flex, v_flex, Button, Input, Textarea } from "gpui-base";
 import { semanticTheme, safeText, groupRows, providers, providerName, projectName, shortTime, canPage, historyCapability, sessionProfiles } from "./model.js";
 import { renderUsage } from "./usage.js";
 
+// "5m ago" for the recently closed shelf; the ledger drops closures older than a day on every render.
+function ago(at, now = Date.now()) {
+  const minutes = Math.max(0, Math.round((now - at) / 60000));
+  return minutes < 1 ? "just now" : minutes < 60 ? minutes + "m ago" : Math.round(minutes / 60) + "h ago";
+}
+
 export function renderPanel(v, cx, rawTheme) {
   const t = semanticTheme(rawTheme), wide = (v.width || 380) >= 760;
+  // Bare: docked beside bare Files/Changes, the layout's sheet shows through (Herdr 0.1.19+).
+  const base = v.bare ? t.background : t.chrome;
   const text = (value, color = t.foreground, size = 12) => div().min_w(0).text_size(size).text_color(color).child(safeText(value, 4000));
   const icon = (name, color = t.muted, size = 14) => svg("mods/session-hub/icons/" + name + ".svg").w(size).h(size).flex_none().text_color(color);
   const agentIcon = (key, size = 14) => {
@@ -44,12 +52,16 @@ export function renderPanel(v, cx, rawTheme) {
   const profilesFor = row => sessionProfiles(row,v.data.profiles).map(p=>p.label).join(", ");
   const root = v_flex().id("session-hub-root").track_focus(v.handle).on_key_down((e, cx) => v.key(e, cx))
     .on_size_change((size, cx) => { if (Math.abs((v.width || 0) - size.width) > 1) { v.width = size.width; cx.notify(); } })
-    .size_full().min_w(0).min_h(0).rounded(10).overflow_hidden().bg(t.chrome).border_1().border_color(t.border).text_color(t.foreground).text_size(12);
+    .size_full().min_w(0).min_h(0).overflow_hidden().bg(base).when(!v.bare, e => e.rounded(10).border_1().border_color(t.border)).text_color(t.foreground).text_size(12);
   const back = v.settings || (v.hubView !== "usage" && v.detail && !wide);
-  root.child(h_flex().h(46).flex_none().px(12).gap(8).items_center().border_b_1().border_color(t.border)
-    .child(back ? button("back", "Back to history", cx => { v.settings = false; v.detail = null; cx.notify(); }, {icon:"back",iconOnly:true}) : image("mods/session-hub/assets/herdr-logo.svg").w(23).h(23).rounded(5).flex_none())
-    .child(text(v.settings ? "History settings" : v.hubView === "usage" ? "Usage" : "History",t.foreground,14).font_semibold())
-    .when(!v.settings && v.hubView !== "usage", e => e.child(badge(String(v.data.total))))
+  // A two-way switch; the selected side reads as the panel's title.
+  const views = h_flex().id("hub-views").p(2).gap(2).rounded(8).border_1().border_color(t.border).flex_none()
+    .child(button("view-history","History",cx=>v.switchView("history",cx),{selected:v.hubView!=="usage",height:24,label:"History, "+v.data.total+" conversations"})
+      .child(text(String(v.data.total),v.hubView!=="usage"?t.accent:t.dim,10.5)))
+    .child(button("view-usage","Usage",cx=>v.switchView("usage",cx),{selected:v.hubView==="usage",height:24}));
+  root.child(h_flex().h(v.bare ? 38 : 46).flex_none().px(v.bare ? 8 : 12).gap(8).items_center().when(!v.bare, e => e.border_b_1().border_color(t.border))
+    .child(back ? button("back", "Back to history", cx => { v.settings = false; v.detail = null; cx.notify(); }, {icon:"back",iconOnly:true}) : image("mods/session-hub/assets/herdr-logo.svg").w(v.bare ? 18 : 22).h(v.bare ? 18 : 22).rounded(5).flex_none())
+    .child(v.settings ? text("History settings",t.foreground,v.bare ? 13 : 14).font_semibold() : views)
     .child(div().flex_1())
     .when(!!v.overlay,e=>e.child(button("dock-sidebar","Dock as side panel",cx=>v.dockSidebar(cx),{icon:"sidebar",iconOnly:true})))
     .child(button("refresh", v.busy ? "Working" : v.hubView === "usage" ? "Refresh recorded usage" : "Refresh history", cx => v.refresh(cx), {icon:"refresh",iconOnly:true}))
@@ -66,29 +78,55 @@ export function renderPanel(v, cx, rawTheme) {
 
   function listPane() {
     const pane = v_flex().min_h(0).min_w(0).flex_1();
-    pane.child(v_flex().flex_none().px(12).pt(12).pb(8).gap(9)
-      .child(h_flex().id("history-search-input").h(34).px(10).gap(8).items_center().rounded(7).bg(t.surface).border_1().border_color(v.searchFocused?t.accent:t.input)
-        .on_click(()=>v.search.focus())
-        .child(icon("search")).child(Input.new(v.search).flex_1().min_w(0).text_size(12).text_color(t.foreground))
-        .when(!!v.query, e=>e.child(button("clear-search","Clear search",cx=>{v.search.set_value("");v.query="";v.offset=0;v.load(cx);},{icon:"close",iconOnly:true}))))
-      .child(h_flex().gap(3).flex_wrap().children(providers.map(p=>button("provider-"+p,p==="all"?"All":p==="claude"?"Claude":providerName(p),cx=>{
-        v.provider=p;v.offset=0;v.load(cx);
-      },{selected:v.provider===p,height:25,agent:p==="all"?null:p})))));
-    pane.child(h_flex().px(12).pb(8).gap(3).items_center()
-      .child(button("profile-picker",v.data.profiles.find(p=>p.id===v.profile)?.label||"All profiles",cx=>{v.profileMenuOpen=!v.profileMenuOpen;cx.notify();},{icon:"profiles",selected:!!v.profile}))
-      .child(div().flex_1())
-      .child(button("archive-filter",v.archived?"Archived":"History",cx=>{v.archived=!v.archived;v.offset=0;v.load(cx);},{selected:v.archived}))
-      .child(button("more-filters","View options",cx=>{v.moreFilters=!v.moreFilters;cx.notify();},{icon:"more",iconOnly:true,selected:v.moreFilters})));
-    if (v.profileMenuOpen) pane.child(h_flex().px(12).pb(9).gap(4).flex_wrap()
-      .child(button("profile-all","All profiles",cx=>{v.profile="";v.profileMenuOpen=false;v.offset=0;v.load(cx);},{selected:!v.profile,outline:true}))
-      .children(v.data.profiles.map(p=>button("profile-"+p.id,p.label,cx=>{v.profile=p.id;v.profileMenuOpen=false;v.offset=0;v.load(cx);},{selected:v.profile===p.id,outline:true}))));
-    if (v.moreFilters) pane.child(v_flex().mx(12).mb(8).p(9).gap(5).rounded(7).bg(t.surface).border_1().border_color(t.border)
-      .child(text("View & search",t.muted,10.5).font_medium())
+    const tuned = !!v.profile || v.archived || v.removed || v.oldest || v.fullText;
+    pane.child(v_flex().flex_none().px(10).pt(v.bare ? 4 : 10).pb(6).gap(6)
+      .child(h_flex().gap(4).items_center()
+        .child(h_flex().id("history-search-input").flex_1().min_w(0).h(32).px(10).gap(8).items_center().rounded(7).bg(t.surface).border_1().border_color(v.searchFocused?t.accent:t.input)
+          .on_click(()=>v.search.focus())
+          .child(icon("search")).child(Input.new(v.search).flex_1().min_w(0).text_size(12).text_color(t.foreground))
+          .when(!!v.query, e=>e.child(button("clear-search","Clear search",cx=>{v.search.set_value("");v.query="";v.offset=0;v.load(cx);},{icon:"close",iconOnly:true,height:22}))))
+        .child(button("more-filters",tuned?"View options (filters on)":"View options",cx=>{v.moreFilters=!v.moreFilters;cx.notify();},{icon:"more",iconOnly:true,height:32,selected:v.moreFilters||tuned})))
+      // One line of providers: the selected one is named, the rest by their mark once Herdr has
+      // supplied it. Until then every chip is named, so no two chips look alike.
+      .child(h_flex().id("provider-filter").gap(2).items_center().overflow_x_scroll().children(providers.map(p=>{
+        const name=p==="all"?"All providers":p==="claude"?"Claude":providerName(p), on=v.provider===p;
+        const marked=p!=="all"&&!!v.agents.find(a=>a.key===p)?.icon;
+        return button("provider-"+p,p==="all"?"All":name,cx=>{v.provider=p;v.offset=0;v.load(cx);},
+          {selected:on,height:26,agent:p==="all"?null:p,iconOnly:marked&&!on,label:"Show "+name}).flex_none().tooltip(name);
+      }))));
+    if (v.moreFilters) pane.child(v_flex().mx(10).mb(8).p(10).gap(8).rounded(8).bg(t.surface).border_1().border_color(t.border)
+      .child(text("Profile",t.muted,10.5).font_medium())
       .child(h_flex().gap(4).flex_wrap()
-        .child(button("fts-filter","Search conversation text",cx=>{v.fullText=!v.fullText;v.offset=0;v.load(cx);},{selected:v.fullText,outline:true}))
-        .child(button("removed-filter","Include removed",cx=>{v.removed=!v.removed;v.load(cx);},{selected:v.removed,outline:true}))
-        .child(button("sort",v.oldest?"Oldest first":"Recent first",cx=>{v.oldest=!v.oldest;v.load(cx);},{icon:"sort",outline:true})))
+        .child(button("profile-all","All profiles",cx=>{v.profile="";v.offset=0;v.load(cx);},{selected:!v.profile,outline:true,height:26}))
+        .children(v.data.profiles.map(p=>button("profile-"+p.id,p.label,cx=>{v.profile=p.id;v.offset=0;v.load(cx);},{selected:v.profile===p.id,outline:true,height:26}))))
+      .child(text("Show",t.muted,10.5).font_medium())
+      .child(h_flex().gap(4).flex_wrap()
+        .child(button("archive-filter","Archived only",cx=>{v.archived=!v.archived;v.offset=0;v.load(cx);},{icon:"archive",selected:v.archived,outline:true,height:26}))
+        .child(button("removed-filter","Include removed",cx=>{v.removed=!v.removed;v.load(cx);},{selected:v.removed,outline:true,height:26}))
+        .child(button("fts-filter","Search conversation text",cx=>{v.fullText=!v.fullText;v.offset=0;v.load(cx);},{selected:v.fullText,outline:true,height:26}))
+        .child(button("sort",v.oldest?"Oldest first":"Recent first",cx=>{v.oldest=!v.oldest;v.load(cx);},{icon:"sort",outline:true,height:26})))
       .when(v.fullText,e=>e.child(text("Content search uses only profiles you opted in to index.",t.muted,11))));
+    // Active narrowing stays visible after the options close, each with its own way out.
+    const chip=(id,glyph,value,label,clear)=>h_flex().h(24).pl(8).pr(2).gap(6).items_center().rounded(6).bg(t.selected).min_w(0)
+      .child(icon(glyph,t.accent,12)).child(text(value,t.foreground,11).truncate()).child(button(id,label,clear,{icon:"close",iconOnly:true,height:20}));
+    const profileLabel=v.data.profiles.find(p=>p.id===v.profile)?.label;
+    if (v.project || profileLabel || v.archived) pane.child(h_flex().px(10).pb(6).gap(4).flex_wrap()
+      .when(!!v.project,e=>e.child(chip("clear-project","folder",projectName(v.project),"Show every project",cx=>{v.project="";v.offset=0;v.load(cx);})))
+      .when(!!profileLabel,e=>e.child(chip("clear-profile","profiles",profileLabel||"","Show every profile",cx=>{v.profile="";v.offset=0;v.load(cx);})))
+      .when(v.archived,e=>e.child(chip("clear-archived","archive","Archived","Show current conversations",cx=>{v.archived=false;v.offset=0;v.load(cx);}))));
+    const closed = !v.project && !v.query && !v.archived ? v.closed.slice(0, 3) : [];
+    if (closed.length) pane.child(v_flex().mx(10).mb(6).p(6).gap(2).rounded(8).bg(t.surface).border_1().border_color(t.border)
+      .child(h_flex().gap(6).items_center().px(2)
+        .child(text("Recently closed",t.muted,10.5).font_medium().flex_1())
+        .child(button("clear-closed","Clear recently closed",cx=>v.clearClosed(cx),{icon:"close",iconOnly:true,height:21})))
+      .children(closed.map((entry,i)=>Button.new("closed-"+i).accessibility_label("Reopen the newest "+providerName(entry.provider)+" conversation in "+projectName(entry.cwd))
+        .w_full().h(30).px(6).flex().gap(8).items_center().rounded(6).disabled(v.busy)
+        .when(!v.busy,e=>e.cursor_pointer().hover(s=>s.bg(t.hover))).on_click((_e,cx)=>{if(!v.busy)v.openClosed(entry,cx);})
+        .child(agentIcon(entry.provider,14))
+        .child(text(projectName(entry.cwd),t.foreground,11.5).font_medium().truncate())
+        .child(text(providerName(entry.provider),t.muted,10.5).flex_none())
+        .child(div().flex_1())
+        .child(text(ago(entry.closedAt),t.dim,10)).child(icon("chevron-right",t.dim,10)))));
     const body = v_flex().id("history-list").flex_1().min_h(0).overflow_y_scrollbar().px(6).pb(6).gap(3);
     if (v.loading) body.child(empty("Loading history","Reading your local index…"));
     else if (!v.data.rows.length) body.child(empty(v.data.profiles.length?"No conversations match":"Your history, in one place",
@@ -98,23 +136,27 @@ export function renderPanel(v, cx, rawTheme) {
         else{v.provider="all";v.profile="";v.query="";v.search.set_value("");v.archived=false;v.removed=false;v.load(cx);}cx.notify();
       },{primary:true})));
     for(const group of groupRows(v.data.rows,v.collapsed)) {
-      body.child(Button.new("group-"+group.path).accessibility_label("Project "+group.path).h(30).w_full().flex_none().px(7).flex().gap(7).items_center()
+      body.child(Button.new("group-"+group.path).accessibility_label("Project "+group.path).h(28).w_full().flex_none().px(7).mt(2).flex().gap(7).items_center()
         .text_color(t.muted).cursor_pointer().on_click((_e,cx)=>{v.collapsed[group.path]=!v.collapsed[group.path];cx.notify();})
         .child(icon(group.collapsed?"chevron-right":"chevron-down",t.muted,10)).child(icon("folder",t.muted,13))
         .child(text(projectName(group.path),t.muted,11).font_medium().flex_1().truncate()).child(text(String(group.rows.length),t.dim,10)));
       if(!group.collapsed) for(const row of group.rows) {
         const selected = v.detail?.key===row.key || v.data.rows[v.selected]?.key===row.key;
+        const live = v.liveFor(row)?.exact;
         body.child(Button.new("session-"+row.key).accessibility_label(row.title+"; "+providerName(row.provider)+"; "+profilesFor(row))
-          .w_full().h(67).flex_none().px(9).flex().gap(9).items_center().rounded(8).bg(selected?t.selected:t.chrome).cursor_pointer()
+          .relative().w_full().h(58).flex_none().px(9).flex().gap(10).items_center().rounded(8).bg(selected?t.selected:base).cursor_pointer()
           .hover(s=>s.bg(t.hover)).on_click((_e,cx)=>v.choose(row,cx))
+          .when(live,e=>e.child(div().absolute().left(0).top(12).bottom(12).w(2).rounded(1).bg(t.working)))
           .child(div().w(28).h(28).flex_none().flex().items_center().justify_center().rounded(7).bg(t.surface)
             .child(agentIcon(row.provider,18)))
-          .child(v_flex().flex_1().min_w(0).gap(6)
+          .child(v_flex().flex_1().min_w(0).gap(4)
             .child(text(row.title,t.foreground,12.5).font_medium().truncate())
             .child(h_flex().gap(5).items_center().child(text(providerName(row.provider),t.muted,10.5))
               .when(!!profilesFor(row),e=>e.child(text("·",t.dim,10)).child(text(profilesFor(row),t.muted,10.5).truncate()))
               .child(div().flex_1())
-              .when(!!row.stale,e=>e.child(text("Stale",t.blocked,10))).when(!row.stale,e=>e.child(text(shortTime(row.lastConversationAt),t.muted,10))))));
+              .when(live,e=>e.child(h_flex().id("live-"+row.key).gap(4).items_center().tooltip("A "+providerName(row.provider)+" agent is open in this project")
+                .child(div().size(6).rounded(3).bg(t.working)).child(text("Live",t.foreground,10).font_medium())))
+              .when(!live&&!!row.stale,e=>e.child(text("Stale",t.blocked,10))).when(!live&&!row.stale,e=>e.child(text(shortTime(row.lastConversationAt),t.muted,10))))));
       }
     }
     pane.child(body);
@@ -177,7 +219,17 @@ export function renderPanel(v, cx, rawTheme) {
       if(v.preview?.partial) scroll.child(text("This bounded excerpt is not the complete provider context.",t.muted,11));
     }
     pane.child(scroll);
-    const resumeArea=v_flex().flex_none().p(12).gap(8).border_t_1().border_color(t.border).bg(t.chrome);
+    const resumeArea=v_flex().flex_none().p(12).gap(8).border_t_1().border_color(t.border).bg(base);
+    const running=v.liveFor(row);
+    if(running) {
+      resumeArea.child(h_flex().gap(8).items_center().p(9).rounded(7).bg(t.surface).border_1().border_color(t.border)
+        .child(div().size(7).rounded(4).flex_none().bg(running.exact?t.working:t.idle))
+        .child(v_flex().flex_1().min_w(0).gap(2)
+          .child(text(running.exact?"Likely running in Herdr now":"Another "+providerName(row.provider)+" agent is working in this project",t.foreground,11.5).font_medium())
+          .child(text(running.exact?"A "+providerName(row.provider)+" agent is open in this project, probably on this conversation. Go to it instead of starting a second copy.":"Continuing here would run two agents in one folder.",t.muted,10.5)))
+        .child(button("go-to-agent","Go to agent",cx=>v.goToAgent(running.agent,cx),{primary:running.exact,outline:!running.exact,icon:"forward"})));
+      if(running.exact) { pane.child(resumeArea); return pane; }
+    }
     if(row.stale) resumeArea.child(text("This source is stale. Refresh before continuing.",t.blocked,11));
     else if(!v.target) resumeArea.child(text("Choose the profile to continue with.",t.muted,11));
     else if(!profile?.versionVerified) resumeArea.child(h_flex().gap(6).items_center()
@@ -271,9 +323,6 @@ export function renderPanel(v, cx, rawTheme) {
     return settings;
   }
 
-  if(!v.settings) root.child(h_flex().px(12).py(6).gap(4).flex_none().border_b_1().border_color(t.border)
-    .child(button("view-history","History",cx=>v.switchView("history",cx),{selected:v.hubView!=="usage",icon:"history"}))
-    .child(button("view-usage","Usage",cx=>v.switchView("usage",cx),{selected:v.hubView==="usage"})));
   if(v.settings) root.child(settingsPane());
   else if(v.hubView === "usage") root.child(renderUsage(v,cx,{t,text,button,input,section,agentIcon}));
   else if(wide) root.child(h_flex().flex_1().min_h(0)
@@ -283,7 +332,7 @@ export function renderPanel(v, cx, rawTheme) {
   if(!v.settings && v.hubView !== "usage") {
     const partial=v.data.statuses.some(s=>s.state!=="ready");
     root.child(Button.new("source-status").accessibility_label("Source diagnostics").h(30).flex_none().px(12).flex().gap(7).items_center()
-      .border_t_1().border_color(t.border).bg(t.chrome).cursor_pointer().on_click((_e,cx)=>{v.showDiagnostics=!v.showDiagnostics;cx.notify();})
+      .border_t_1().border_color(t.border).bg(base).cursor_pointer().on_click((_e,cx)=>{v.showDiagnostics=!v.showDiagnostics;cx.notify();})
       .child(icon(partial?"alert":"lock",partial?t.blocked:t.muted,11))
       .child(text(partial?"Some sources need attention":"On this computer · read-only sources",partial?t.blocked:t.muted,10.5).flex_1())
       .child(icon(v.showDiagnostics?"chevron-down":"chevron-right",t.muted,10)));

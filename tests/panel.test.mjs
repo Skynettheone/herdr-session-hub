@@ -2,13 +2,21 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs/promises';
 import vm from 'node:vm';
-import { safeText, groupRows, requestFor, canPage, launchArgs, semanticTheme, shortTime, agentCatalog, historyCapability, sidebarLayout, sessionProfiles } from '../mods/session-hub/model.js';
+import { safeText, groupRows, requestFor, canPage, launchArgs, semanticTheme, shortTime, agentCatalog, historyCapability, sidebarLayout, sessionProfiles, liveAgents, liveMatch, trackClosed, heatmap, agentProvider, agentLedger, CLOSED_LIMIT } from '../mods/session-hub/model.js';
 
-const nativeLayout=()=>({id:'root',type:'row',theme:'custom',toast:'personal-toast',children:[
-  {id:'sidebar',type:'block',content:{mod:'spaces'}},
+// Herdr 0.1.21 main: sheet-tabs header, bare Files/Changes in a stack beside the panes.
+const nativeLayout=()=>({id:'root',type:'row',theme:'custom',toast:'personal-toast',options:{pane_gaps:{kind:'choice',default:'off'}},children:[
+  {id:'sidebar',type:'column',children:[{id:'spaces',type:'block',content:{mod:'sheet-side',props:{part:'spaces'}}}]},
+  {id:'work',type:'column',children:[{id:'tabs',type:'block',content:{mod:'sheet-tabs'}},
+    {id:'work-body',type:'row',children:[{id:'sheet',type:'row',children:[{id:'main',type:'block',content:{tab:'active'}},
+    {id:'panel',type:'column',hidden:true,size:{px:368},children:[{id:'panel-body',type:'stack',active:'files',children:[
+      {id:'files',type:'block',content:{mod:'files',props:{bare:true}}},{id:'changes',type:'block',content:{mod:'changes',props:{bare:true}}}]}]}]}]}]}]});
+// A personal copy of Herdr 0.1.15's main, docked by Hub 0.1.0.
+const legacyLayout=()=>({id:'root',type:'row',children:[{id:'sidebar',type:'block',content:{mod:'spaces'}},
   {id:'work',type:'column',children:[{id:'tabs',type:'block',content:{mod:'tabs'}},
     {id:'panel',type:'column',hidden:true,size:{px:368},children:[{id:'panel-body',type:'stack',active:'files',children:[
       {id:'files',type:'block',content:{mod:'files'}},{id:'changes',type:'block',content:{mod:'changes'}}]}]}]}]});
+const body=layout=>{const find=n=>n?.id==='panel-body'?n:(n?.children||[]).map(find).find(Boolean);return find(layout);};
 
 test('literal transcript display, grouping, pagination and safe local launch', () => {
   assert.deepEqual(sessionProfiles({provider:'pi',targets:['pi']},[{id:'pi',label:'Pi'}]),[]);
@@ -28,7 +36,7 @@ async function panel(initialHook,props={},savedPanels=null,legacy=false) {
   let palette={chrome:'chrome',surface:'surface',background:'background',foreground:'foreground',muted:'muted',dim:'dim',raised:'raised',border:'border',input:'input',hover:'hover',selected:'selected',accent:'accent',solid:'solid',solid_foreground:'solid_foreground'};
   const row = {key:'a'.repeat(64), title:'Synthetic history', cwd:'C:/Project', targets:['personal'], provider:'claude', formatSupported:true, nativeId:'11111111-2222-4333-8444-555555555555'};
   let data = {rows:[row],total:1,profiles:[{id:'personal',label:'Personal',provider:'claude',roots:['C:/Account/projects'],configHome:'C:/Account',enabled:true,versionVerified:true,trustedProjects:[]}],statuses:[]};
-  let fail = false, layoutState=nativeLayout(),usageHook=null;
+  let fail = false, layoutState=nativeLayout(),usageHook=null,liveAgents=[],livePanes=[],sharedState={},checkingNow=false,machinesState=[{name:null,layout:'ready'}],listExtra={};
   const usageTotals={input:100,output:200,cacheRead:700,cacheWrite:50,tokens:1050,events:2,cost:null,pricedEvents:0,savings:null,sessions:1,cacheHit:.875};
   const usageData={totals:usageTotals,averages:{tokens:1050,events:2,cost:null,sessions:1,trimmed:0},
     models:[{key:'claude:test-model',...usageTotals}],projects:[{key:'Project',...usageTotals}],providers:[{key:'claude',...usageTotals}],
@@ -63,7 +71,9 @@ async function panel(initialHook,props={},savedPanels=null,legacy=false) {
     appHome:()=> 'C:/isolated', focused:()=>({space:'local'}), spaces:()=>[{id:'local',machine:null}], theme:()=>palette,
     props:()=>props,
     layout:()=>layoutState,
-    panes:()=>[],window:()=>({buttons:true,platform:'windows'}),shared:()=>null,settings:()=>({zoom:1}),openOverlay:()=>{},
+    panes:()=>livePanes,agents:()=>liveAgents,window:()=>({buttons:true,platform:'windows'}),settings:()=>({zoom:1}),openOverlay:()=>{},
+    shared:key=>sharedState[key]??null,setShared:(key,value)=>{sharedState[key]=value;runs.push({name:'setShared',args:{key,value}});},
+    checking:()=>checkingNow,layoutOptions:()=>({}),machines:()=>machinesState,
     writeTextFile:async(path,text,expected)=>{requests.push({action:'write-layout',path,text,expected});},
     closeOverlay:id=>runs.push({name:'closeOverlay',args:{id}}),
     readTextFile:async path=>path.includes('/layouts/')?null:JSON.stringify({schema:1,python:'python.exe',helper:'C:/helper.py',state:'C:/hub-state',base:'C:/'}),
@@ -73,11 +83,11 @@ async function panel(initialHook,props={},savedPanels=null,legacy=false) {
       {key:'custom-agent',name:'Custom agent',run:['custom.exe'],installed:true}],
     nextCommand:()=>new Promise(()=>{}),
     exec:async(_exe,args)=>{
-      if (args[0] === '--version') return {code:0,stdout:'herdr-app 0.1.15\n'};
+      if (args[0] === '--version') return {code:0,stdout:'herdr-app 0.1.21\n'};
       const req=JSON.parse(args.at(-1));requests.push(req);
       if(fail)return {code:1,stdout:JSON.stringify({ok:false,error:'Synthetic failure'})};
       let result=data;
-      if(req.action==='list') { result={...data,querySnapshot:req.query||''};await listHook(req); }
+      if(req.action==='list') { result={...data,...listExtra,querySnapshot:req.query||''};await listHook(req); }
       if(req.action==='preview')result={messages:[{role:'user',text:'literal $(text)'}],partial:true};
       if(req.action==='trust-project')data.profiles[0].trustedProjects=[req.confirmation];
       if(req.action==='resume')result={argv:['python.exe','literal arg'],folder:'C:/Project'};
@@ -97,7 +107,7 @@ async function panel(initialHook,props={},savedPanels=null,legacy=false) {
   const synthetic = (exports) => new vm.SyntheticModule(Object.keys(exports), function(){for(const [name,value] of Object.entries(exports))this.setExport(name,value);},{context});
   const model=new vm.SourceTextModule(await fs.readFile(new URL('../mods/session-hub/model.js',import.meta.url),'utf8'),{context});
   const art = kind => path => {artwork.push({kind,path});return element();};
-  const sources={'gpui-kit':synthetic({View:class{},div:element,svg:art('svg'),image:art('image'),PathBuilder:{fill:pathBuilder,stroke:pathBuilder},Background:{solid:()=>({opacity:()=>({})})}}), 'gpui-base':synthetic({v_flex:element,h_flex:element,...(legacy?{}:{ScrollHandle:{new:()=>({scroll_to_item(index){this.last=index;}})}}),Button:{new:element},InputState:inputState,TextareaState:inputState,Input:{new:element},Textarea:{new:element}}),herdr:synthetic(host),'./model.js':model};
+  const sources={'gpui-kit':synthetic({View:class{},div:element,svg:art('svg'),image:art('image'),PathBuilder:{fill:pathBuilder,stroke:pathBuilder},Background:{solid:()=>({opacity:()=>({})}),linear_gradient:()=>({})}}), 'gpui-base':synthetic({v_flex:element,h_flex:element,...(legacy?{}:{ScrollHandle:{new:()=>({scroll_to_item(index){this.last=index;}})}}),Button:{new:element},InputState:inputState,TextareaState:inputState,Input:{new:element},Textarea:{new:element}}),herdr:synthetic(host),'./model.js':model};
   await model.link(()=>{});await model.evaluate();
   const usage=new vm.SourceTextModule(await fs.readFile(new URL('../mods/session-hub/usage.js',import.meta.url),'utf8'),{context});
   await usage.link(name=>sources[name]);await usage.evaluate();sources['./usage.js']=usage;
@@ -115,7 +125,9 @@ async function panel(initialHook,props={},savedPanels=null,legacy=false) {
   function draw(){controls.clear();styles.length=0;view.render(cx);}
   function press(id){draw();assert.ok(controls.has(id),`visible control ${id}`);controls.get(id)({},cx);}
   async function click(id){press(id);await flush();draw();}
-  return {view,cx,requests,runs,clipboard,inputs,draw,press,click,flush,row,styles,artwork,paths,usageData,usage:usage.namespace,setLayout(v){layoutState=v;},setListHook(fn){listHook=fn;},setUsageHook(fn){usageHook=fn;},setTheme(p){palette=p;},setFail(v){fail=v;}};
+  return {view,cx,requests,runs,clipboard,inputs,draw,press,click,flush,row,styles,artwork,paths,usageData,usage:usage.namespace,controls,get sharedState(){return sharedState;},shareWith(other){sharedState=other.sharedState;},
+    setMachines(m){machinesState=m;},setListExtra(x){listExtra=x;},
+    setAgents(a,p){liveAgents=a;livePanes=p;},setChecking(v){checkingNow=v;},setLayout(v){layoutState=v;},setListHook(fn){listHook=fn;},setUsageHook(fn){usageHook=fn;},setTheme(p){palette=p;},setFail(v){fail=v;}};
 }
 
 test('Usage preserves History filters and renders native graphs with explicit filters',async()=>{
@@ -192,8 +204,9 @@ test('panel search, filters, pagination and grouping run after initial render', 
   p.view.search.set_value('café');p.view.search.handlers.change({},p.cx);await p.flush();
   assert.equal(p.requests.at(-1).query,'café');
   await p.click('provider-codex');assert.equal(p.requests.at(-1).provider,'codex');
-  await p.click('profile-picker');await p.click('profile-personal');assert.equal(p.requests.at(-1).profile,'personal');
   await p.click('more-filters');
+  await p.click('profile-personal');assert.equal(p.requests.at(-1).profile,'personal');
+  assert.ok(p.controls.has('clear-profile'),'an active profile filter stays visible with its own way out');
   await p.click('fts-filter');assert.equal(p.requests.at(-1).fullText,true);
   await p.click('archive-filter');assert.equal(p.requests.at(-1).archived,true);
   await p.click('removed-filter');assert.equal(p.requests.at(-1).removed,true);
@@ -328,20 +341,27 @@ test('native agent catalog retains custom agents and renders original artwork',a
   await p.click('connect-gemini');assert.equal(p.view.formProvider,'gemini');
 });
 
-test('History uses one collapsible Files/Changes panel in a preserved personal layout',async()=>{
+test('History docks beside bare Files/Changes in a preserved copy of the 0.1.21 layout',async()=>{
   const original=nativeLayout();
   const before=JSON.stringify(original),result=sidebarLayout(original);
-  assert.equal(JSON.stringify(original),before);
+  assert.equal(JSON.stringify(original),before,'the shown layout is never mutated');
   assert.deepEqual(result.layout.children[0],original.children[0]);
-  const work=result.layout.children[1],body=work.children[1].children[0];
-  assert.deepEqual(body.children.slice(0,2),original.children[1].children[1].children[0].children);
+  const work=result.layout.children[1],panelBody=body(result.layout);
+  assert.deepEqual(panelBody.children.slice(0,2),body(original).children,'Files and Changes stay as shipped');
+  assert.equal(work.children[0].content.mod,'session-hub');
   assert.equal(work.children[0].content.props.role,'tabs');
-  assert.equal(body.children.filter(n=>n.content.mod==='session-hub').length,1);
-  assert.equal(body.active,'session-hub-history');
+  const history=panelBody.children.filter(n=>n.content.mod==='session-hub');
+  assert.equal(history.length,1);
+  assert.equal(history[0].content.props.bare,true,'History matches its bare siblings');
+  assert.equal(panelBody.active,'session-hub-history');
   assert.equal(result.layout.toast,'personal-toast');
+  assert.deepEqual(result.layout.options,original.options,'Settings > Look options carry over');
   assert.equal(sidebarLayout(result.layout).existing,'session-hub-history');
-  const upgraded=sidebarLayout({id:'session-hub-layout',type:'row',children:[{id:'session-hub-sidebar',type:'block',content:{mod:'session-hub'}},original]}).layout;
-  assert.equal(upgraded.id,'root');assert.equal(upgraded.children[1].children[1].children[0].children.length,3);
+  // An older Hub copy of the 0.1.15 layout still docks, without the bare look its siblings lack.
+  const legacy=sidebarLayout(legacyLayout()).layout;
+  assert.equal(body(legacy).children.at(-1).content.props.bare,undefined);
+  const upgraded=sidebarLayout({id:'session-hub-layout',type:'row',children:[{id:'session-hub-sidebar',type:'block',content:{mod:'session-hub'}},legacyLayout()]}).layout;
+  assert.equal(upgraded.id,'root');assert.equal(body(upgraded).children.length,3);
   assert.throws(()=>sidebarLayout({id:'custom',type:'block',content:{tab:'active'}}),/no standard/);
   const hidden={id:'root',type:'row',children:[{id:'tabs',type:'stack',hidden:true,children:[{id:'history',type:'block',hidden:true,content:{mod:'session-hub'}}]}]};
   assert.ok(sidebarLayout(hidden).reveal.some(a=>a.name==='layout.select'&&a.args.stack==='tabs'&&a.args.child==='history'));
@@ -352,21 +372,180 @@ test('History uses one collapsible Files/Changes panel in a preserved personal l
   assert.equal(write.expected,null);
   assert.ok(p.runs.some(r=>r.name==='layout.switch'&&r.args.name==='session-hub-workspace'));
   assert.ok(p.runs.some(r=>r.name==='closeOverlay'));
-  const docked=await panel(undefined,{panel:'panel'});await docked.click('collapse-history');
+  const docked=await panel(undefined,{panel:'panel',bare:true});await docked.click('collapse-history');
   assert.ok(docked.runs.some(r=>r.name==='layout.hide'&&r.args.id==='panel'));
+  assert.equal(docked.view.bare,true);
   const header=await panel(undefined,{role:'tabs'});header.draw();
   assert.equal(header.requests.length,0,'header role never starts another history scan');
-  header.setLayout(result.layout);await header.click('panel-session-hub-history');
-  assert.ok(header.runs.some(r=>r.name==='layout.hide'&&r.args.id==='panel'));
-  work.children[1].hidden=true;await header.click('panel-session-hub-history');
+  header.setLayout(result.layout);
+  for(const id of ['panel-files','panel-changes','panel-session-hub-history','tab-new','minimize'])assert.ok((header.draw(),header.controls.has(id)),`header shows ${id}`);
+  const panelNode=work.children[1].children[0].children[1];
+  panelNode.hidden=false;await header.click('panel-session-hub-history');
+  assert.ok(header.runs.some(r=>r.name==='layout.hide'&&r.args.id==='panel'),'clicking the open History collapses it');
+  panelNode.hidden=true;await header.click('panel-session-hub-history');
   assert.ok(header.runs.some(r=>r.name==='layout.select'&&r.args.child==='session-hub-history'));
   assert.ok(header.runs.some(r=>r.name==='layout.show'&&r.args.id==='panel'));
+  // Without a docked History the header is the shipped header: Files and Changes only.
+  const plain=await panel(undefined,{role:'tabs'});plain.setLayout(nativeLayout());plain.draw();
+  assert.ok(!plain.controls.has('panel-session-hub-history'));
 });
 
 test('native header tolerates corrupt or non-object saved panel preferences',async()=>{
   for(const saved of ['{','[]','null','true']) {
     const header=await panel(undefined,{role:'tabs'},saved);
-    assert.equal(JSON.stringify(header.view.panels),'{}');header.draw();
+    header.setLayout(sidebarLayout(nativeLayout()).layout);header.draw();
+    assert.ok(header.controls.has('panel-session-hub-history'));
     assert.equal(header.requests.length,0);
   }
+});
+
+test('live agents, recently closed tracking and the activity calendar are pure and bounded',()=>{
+  const agents=[{address:'t1',pane:'p1',space:'s1',program:{key:'claude'},app:'claude-code',title:'Fix bug',status:'working'},
+    {address:'t2',pane:'p2',space:'s1',program:{key:'nvim'},app:null,title:'nvim'},
+    {address:'build-box/t3',pane:'build-box/p3',space:'build-box/s2',program:{key:'codex'},title:'remote'}];
+  const panes=[{pane:'p1',terminal:'t1',cwd:'C:\\Project\\'},{pane:'p2',terminal:'t2',cwd:'C:/x'},{pane:'build-box/p3',terminal:'build-box/t3',cwd:'C:/Project'}];
+  const spaces=[{id:'s1',machine:null},{id:'build-box/s2',machine:'build-box'}];
+  const live=liveAgents(agents,panes,spaces);
+  assert.equal(live.length,1,'only local agents of Hub providers with a folder; the space machine decides locality');
+  assert.equal(live[0].provider,'claude');assert.equal(live[0].title,undefined,'agent titles are never kept');
+  assert.equal(liveAgents(agents,panes,[]).length,1,'unlisted spaces fall back to the id prefix');
+  assert.equal(agentProvider({app:'claude-code',program:{key:'agent'}}),'claude');
+  const rows=[{key:'old',provider:'claude',cwd:'c:/project',lastConversationAt:'2026-12-01'},{key:'new',provider:'claude',cwd:'C:/Project',lastConversationAt:'2026-12-10'}];
+  assert.deepEqual(liveMatch(rows[1],rows,live),{agent:live[0],exact:true});
+  assert.equal(liveMatch(rows[0],rows,live).exact,false,'an older conversation in a busy folder is never claimed as running');
+  assert.equal(liveMatch({key:'x',provider:'codex',cwd:'C:/Project'},rows,live),null);
+  assert.equal(liveMatch({...rows[0],newestInProject:false},[rows[0]],live).exact,false,'a filtered page cannot promote an older conversation');
+  assert.equal(liveMatch({...rows[0],newestInProject:true},rows,live).exact,true,'the helper decides when it knows');
+  const now=1_800_000_000_000;
+  const closed=trackClosed(live,[],[],now);
+  assert.deepEqual(closed,[{provider:'claude',cwd:'C:\\Project\\',closedAt:now}]);
+  assert.equal(trackClosed(live,[],closed,now+1).length,1,'the same agent closing twice is listed once');
+  assert.equal(trackClosed([],[],closed,now+86400000).length,0,'entries expire after a day');
+  assert.deepEqual(trackClosed([],[],[null,{provider:1},'x',{provider:'nope',cwd:'C:/a',closedAt:now},{provider:'pi',cwd:'',closedAt:now},{provider:'pi',cwd:'C:/a',closedAt:now+3600000}],now),[],'malformed, unknown-provider, empty-folder and future entries are dropped');
+  assert.deepEqual(trackClosed([],[],[{provider:'pi',cwd:'C:/a',closedAt:now,title:'secret',extra:1}],now),[{provider:'pi',cwd:'C:/a',closedAt:now}],'stored entries keep only provider, folder and time');
+  const many=Array.from({length:12},(_,i)=>({address:'a'+i,provider:'pi',cwd:'C:/p'+i}));
+  assert.equal(trackClosed(many,[],[],now).length,CLOSED_LIMIT);
+  assert.deepEqual(agentLedger(null,now),{live:null,closed:[]});
+  assert.deepEqual(agentLedger([1,2],now),{live:null,closed:[]});
+  assert.equal(agentLedger({live:[{address:'t1',provider:'pi',cwd:'C:/a'},{address:1}],closed:'x'},now).live.length,1);
+  assert.equal(heatmap([{key:'2026-12-01',tokens:5}]),null,'too short for a calendar');
+  assert.equal(heatmap(Array.from({length:8},(_,i)=>({key:'2026-12-01T0'+i+':00Z',tokens:1}))),null,'hourly timelines are not calendars');
+  const map=heatmap(Array.from({length:14},(_,i)=>({key:'2026-12-'+String(i+1).padStart(2,'0'),tokens:i===3?0:(i+1)*100,cost:null})));
+  assert.equal(map.weeks[0][0],null,'1 December 2026 is a Tuesday; Monday is padded');
+  assert.equal(map.weeks[0][1].key,'2026-12-01');
+  assert.equal(map.weeks[0][4].level,0,'an empty day is level 0');
+  assert.equal(map.busiest,'2026-12-14');assert.equal(map.active,13);assert.equal(map.streak,10);
+  assert.ok(map.weeks.flat().filter(Boolean).every(c=>c.level>=0&&c.level<=4));
+});
+
+test('a live conversation offers Go to agent instead of a second resume',async()=>{
+  const p=await panel();
+  p.setAgents([{address:'t9',pane:'p9',space:'local',program:{key:'claude'},title:'Synthetic history',status:'working'}],[{pane:'p9',terminal:'t9',cwd:'c:\\project'}]);
+  p.draw();
+  await p.click('session-'+p.row.key);
+  assert.ok(p.controls.has('go-to-agent'));
+  assert.ok(!p.controls.has('resume'),'Continue is replaced while the conversation runs');
+  await p.click('go-to-agent');
+  assert.ok(p.runs.some(r=>r.name==='agent.focus'&&r.args.terminal==='t9'));
+  p.view.resume(p.cx);
+  assert.match(p.view.error,/Go to it instead of starting a second copy/);
+  assert.ok(!p.requests.some(r=>r.action==='resume'));
+});
+
+const KEY='session-hub.agents';
+const claudeAgent=[{address:'t9',pane:'p9',space:'local',program:{key:'claude'},title:'Synthetic history',status:'working'}];
+const claudePane=[{pane:'p9',terminal:'t9',cwd:'C:/Project'}];
+async function closeOne(p){p.setAgents(claudeAgent,claudePane);p.draw();p.setAgents([],[]);p.draw();}
+
+test('closed agents become a recently closed shelf that reopens their newest conversation',async()=>{
+  const p=await panel();
+  p.setAgents(claudeAgent,claudePane);p.draw();
+  p.setChecking(true);p.setAgents([],[]);p.draw();
+  assert.ok(!p.runs.some(r=>r.name==='setShared'),'herdr-app check never writes shared state');
+  p.setChecking(false);p.setMachines([{name:null,layout:'loading'}]);p.setAgents(claudeAgent,claudePane);p.draw();p.setAgents([],[]);p.draw();
+  assert.ok(!p.runs.some(r=>r.name==='setShared'),'no writes while a machine layout is still loading');
+  p.setMachines([{name:null,layout:'ready'}]);
+  await closeOne(p);
+  const write=p.runs.filter(r=>r.name==='setShared').at(-1);
+  assert.equal(write.args.key,KEY);
+  assert.equal(JSON.stringify(write.args.value.live),'[]');
+  assert.equal(write.args.value.closed[0].cwd,'C:/Project');
+  assert.equal(write.args.value.closed[0].title,undefined);
+  p.draw();assert.ok(p.controls.has('closed-0'));
+  p.view.oldest=true;
+  // The index was scanned before the close: Hub scans again before choosing.
+  const before=p.requests.filter(r=>r.action==='refresh').length;
+  await p.click('closed-0');
+  assert.equal(p.requests.filter(r=>r.action==='refresh').length,before+1,'a stale index is refreshed first');
+  const list=p.requests.filter(r=>r.action==='list').at(-1);
+  assert.equal(list.project,'C:/Project');assert.equal(list.provider,'claude');assert.equal(list.oldest,false,'newest means newest, whatever the sort was');
+  assert.equal(p.view.detail?.key,p.row.key,'the newest conversation for that folder opens');
+  assert.equal(p.view.openPending,false);
+  p.view.detail=null;p.draw();
+  assert.ok(p.controls.has('clear-project'));
+  await p.click('clear-project');assert.equal(p.requests.filter(r=>r.action==='list').at(-1).project,'');
+  // An agent that comes back in that folder leaves the shelf.
+  p.setAgents(claudeAgent,claudePane);p.draw();
+  assert.ok(!p.controls.has('closed-0'));
+  p.setAgents([],[]);p.draw();await p.click('clear-closed');
+  assert.equal(JSON.stringify(p.sharedState[KEY].closed),'[]');
+});
+
+test('a fresh index opens directly, newest even under Oldest first',async()=>{
+  const older={key:'b'.repeat(64),title:'Older',cwd:'C:/Project',targets:['personal'],provider:'claude',lastConversationAt:'2026-01-01'};
+  const p=await panel(async()=>{});
+  p.setListExtra({lastScan:'2099-01-01T00:00:00+00:00',rows:[older,{...p.row,lastConversationAt:'2026-12-01'}]});
+  p.view.load(p.cx);await p.flush();
+  await closeOne(p);p.draw();p.view.oldest=true;
+  const before=p.requests.filter(r=>r.action==='refresh').length;
+  await p.click('closed-0');
+  assert.equal(p.requests.filter(r=>r.action==='refresh').length,before,'no scan when the index is newer than the close');
+  assert.equal(p.view.detail?.key,p.row.key,'the most recent conversation opens even if listed second');
+});
+
+test('shared shelf values are validated on every render and hidden copies cannot replay closures',async()=>{
+  const p=await panel();
+  p.sharedState[KEY]={live:null,closed:[null,'x',{provider:'claude',cwd:'C:/Old',closedAt:Date.now()-3*86400000},{provider:'claude',cwd:'C:/Project',closedAt:Date.now()-60000}]};
+  p.draw();
+  assert.ok(p.controls.has('closed-0'),'a valid entry still shows');
+  assert.ok(!p.controls.has('closed-1'),'malformed and expired entries never render');
+  // Copy A records a close; copy B saw the agent long ago and renders late: it diffs against the shared snapshot.
+  const a=await panel(),b=await panel();
+  b.shareWith(a);a.setAgents(claudeAgent,claudePane);b.setAgents(claudeAgent,claudePane);a.draw();b.draw();
+  a.setAgents([],[]);a.draw();
+  await a.click('clear-closed');
+  b.setAgents([],[]);b.draw();
+  assert.equal(JSON.stringify(a.sharedState[KEY].closed),'[]','a cleared shelf stays cleared');
+});
+
+test('the 0.1.21 header keeps a chrome row on pre-0.1.19 personal layouts',async()=>{
+  const header=await panel(undefined,{role:'tabs'});
+  header.setLayout(sidebarLayout(legacyLayout()).layout);header.draw();
+  assert.ok(header.controls.has('panel-session-hub-history'));
+  assert.ok(header.styles.includes('chrome')&&header.styles.includes('border'),'no sheet: the row paints chrome with a border');
+  assert.ok(!header.artwork.some(a=>a.path.includes('sheet-tabs/foot')),'no sheet feet without a sheet');
+});
+
+test('palette tab entry points open Usage or the newest conversation',async()=>{
+  const usage=await panel(undefined,{view:'usage'});await usage.flush();
+  assert.equal(usage.view.hubView,'usage');
+  assert.ok(usage.requests.some(r=>r.action==='usage'),'Usage loads without a click');
+  const latest=await panel(undefined,{open:'latest'});
+  assert.equal(latest.view.detail?.key,latest.row.key);
+  const manifest=JSON.parse(await fs.readFile(new URL('../mods/session-hub/mod.json',import.meta.url),'utf8'));
+  const commands=manifest.palette.map(e=>e.command+':'+JSON.stringify(e.args));
+  assert.equal(new Set(commands).size,manifest.palette.length,'no duplicate palette command and argument pairs');
+  assert.ok(manifest.palette.every(e=>e.title.startsWith('Session Hub: ')&&['mod.open','tab.new'].includes(e.command)));
+  assert.deepEqual(manifest.palette.filter(e=>e.command==='tab.new').map(e=>e.args.props),[{open:'latest',bare:true},{view:'usage',bare:true}]);
+});
+
+test('the activity calendar renders for daily timelines and skips hourly ones',async()=>{
+  const p=await panel();
+  p.usageData.timeline=Array.from({length:30},(_,i)=>({key:'2026-11-'+String(i+1).padStart(2,'0'),tokens:i%5?i*10:0,cost:null,events:1,series:{}}));
+  await p.click('view-usage');p.draw();
+  const accents=p.styles.filter(s=>s==='accent').length;
+  p.usageData.timeline=Array.from({length:24},(_,i)=>({key:'2026-11-01T'+String(i).padStart(2,'0')+':00Z',tokens:5,cost:null,events:1,series:{}}));
+  p.view.usageData={...p.usageData};p.draw();
+  assert.ok(accents>p.styles.filter(s=>s==='accent').length+20,'daily cells use the theme accent');
+  await p.click('usage-metric-cost');p.draw();
 });
