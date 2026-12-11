@@ -1,7 +1,9 @@
 # Release and gallery checklist
 
 Current status: **[Windows 0.1.0 is published](https://github.com/Skynettheone/herdr-session-hub/releases/tag/v0.1.0)**
-under the user's explicit approval. Linux/macOS remain **0.1.0-experimental.1**,
+under the user's explicit approval. **[Windows 0.2.0-rc.1](https://github.com/Skynettheone/herdr-session-hub/releases/tag/v0.2.0-rc.1)**
+for Herdr 0.1.21 is published as a pre-release, also under explicit approval;
+0.1.0 stays the latest stable release. Linux/macOS remain **0.1.0-experimental.1**,
 releaseReady=false, with continuation disabled and no attached stable-release
 assets. Production installation was not performed. Future releases,
 gallery-setting changes and production installation need separate authorization.
