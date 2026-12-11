@@ -11,6 +11,10 @@
 - Bounded IO and file sizes; incremental parser tolerates partially written JSONL without corrupting it.
 - Privacy-aware full-text index: opt-in, local-only, file permissions, exclusion rules, clear/rebuild, no silent raw transcript logging.
 - Custom aliases, archive flags and user preferences stay in Hub-owned metadata, not in source transcripts.
+- The only Hub value outside Hub-owned state is Herdr's shared `session-hub.agents`
+  (since 0.2.0-rc.1): local agents' provider, project folder and close time, at most
+  eight closures for a day. No titles, transcript text, session IDs or credentials.
+  It is validated on every read and never written during `herdr-app check`.
 - Deletion of originals requires supported adapter operation, backup snapshot, explicit typed confirmation, active-session guard, complete audit of intended targets, recovery test and undo where feasible. Default disabled.
 - Export/import requires clear preview, user selection, encryption when data leave machine, signature/integrity checking, versioned manifests, secret-exclusion filters and no credentials.
 - Sync preserves source versions and conflicts (never overwrite one user's live transcript with another's); cannot promise universal native resumption of imported transcripts.

@@ -1,6 +1,6 @@
 # Contributing
 
-Use Windows x64, CPython 3.14, Node 24 for tests, and Herdr 0.1.15. The mod itself
+Use Windows x64, CPython 3.14, Node 24 for tests, and Herdr 0.1.21. The mod itself
 does not use Node, DOM, React, Electron or browser APIs. No Rust toolchain is needed.
 Do not commit personal histories, runtime.json, SDK-generated files or state.
 
