@@ -1,3 +1,53 @@
+# Herdr Session Hub 0.2.0-rc.1 (pre-release)
+
+A release candidate for **Windows 11 x64** with **Herdr 0.1.21**, **Python 3.14 x64** and **PowerShell 7**. It is not marked stable: Claude Code and Pi continuation have not passed acceptance on Herdr 0.1.21 yet. For Herdr 0.1.15, stay on 0.1.0.
+
+## What's new
+
+- **Herdr 0.1.21 layout.** Dock works with the new layout Herdr introduced in 0.1.19. History joins Files and Changes as a bare panel, in a new personal copy of the layout that keeps Herdr's header, Settings › Look options and window controls.
+- **Live.** A conversation running in a Herdr pane shows Live, and **Go to agent** takes you to it instead of offering Continue.
+- **Recently closed.** Agents that exit stay on a shelf for a day. One click filters to that project and opens its newest conversation.
+- **Command palette.** Session Hub: Search history, Open newest conversation, Usage dashboard.
+- **Activity rhythm.** A daily calendar in Usage, with your busiest day, active days and current streak.
+- **A calmer panel.** The History / Usage switch is the header. Search and View options share one line, providers fit on one line, and active filters stay visible as chips.
+
+## Continuation on Herdr 0.1.21
+
+| Provider | Status |
+|---|---|
+| Codex 0.164.0 | Accepted |
+| OpenCode 1.3.17 | Accepted |
+| Claude Code | Refused until 2.1.346 is researched (2.1.322 was verified) |
+| Pi 1.1.0 | Not yet accepted; Hub's conservative Node check can block it |
+| Gemini | Unverified on Windows |
+
+Browsing, search, previews and Usage work for every supported provider. Other Herdr versions keep browsing with continuation disabled.
+
+## Install on Windows
+
+1. Download the **Windows ZIP** and **SHA256SUMS.txt** from this release's Assets.
+2. Check the ZIP's SHA-256, extract it and open PowerShell 7 in the extracted bundle folder.
+3. Close Herdr and run:
+
+```powershell
+pwsh -NoProfile -File scripts/install.ps1 -AppHome "$HOME/.config/herdr-app" -InstallProduction
+```
+
+4. Reopen Herdr and open Session Hub from the command palette (**Session Hub: Search history**), or run `herdr-app do mod.open --name session-hub`.
+
+Upgrading from 0.1.0: if you docked History, switch back to the **Herdr** layout and click **Dock** again for the new look. Your old personal layout copy is left untouched.
+
+[Full setup, upgrade and uninstall guide](https://github.com/Skynettheone/herdr-session-hub/blob/main/docs/USER_GUIDE.md)
+
+## Known limits
+
+- macOS and Linux remain experimental; no macOS/Linux ZIP is included.
+- Live is a heuristic (provider, exact folder, newest conversation). The helper's active-process check is what refuses a second continuation.
+- The Recently closed shelf is stored in Herdr's `shared.json` as provider, folder and time. Use **Clear recently closed** to empty it.
+- Usage shows recorded local activity and known API-equivalent costs, not bills or live quotas.
+
+---
+
 # Herdr Session Hub 0.1.0
 
 The first stable release for **Windows 11 x64**. Requires **Herdr 0.1.15**, **Python 3.14 x64** and **PowerShell 7**.

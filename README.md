@@ -46,9 +46,10 @@ use a verified bundle for your platform. **Copying only `mods/session-hub` is no
 sufficient**: the Python runtime and `runtime.json` must also be configured.
 [Agent installation guide](docs/INSTALL_WITH_AGENT.md) · [Read the recipe](RECIPE.md)
 
-**0.2.0-rc.1** on `main` targets Herdr 0.1.21 (the 0.1.19 layout). Codex and
-OpenCode continuation are accepted on 0.1.21; Claude and Pi acceptance remain before
-0.2.0 is marked stable; see [Compatibility](#compatibility). For Herdr 0.1.15, use
+**[Windows 0.2.0-rc.1](https://github.com/Skynettheone/herdr-session-hub/releases/tag/v0.2.0-rc.1)**
+is a pre-release for Herdr 0.1.21 (the 0.1.19 layout). Codex and OpenCode
+continuation are accepted on 0.1.21; Claude and Pi acceptance remain before 0.2.0 is
+marked stable; see [Compatibility](#compatibility). For Herdr 0.1.15, use
 **[Windows 0.1.0](https://github.com/Skynettheone/herdr-session-hub/releases/tag/v0.1.0)**,
 the first stable release for **Windows 11 x64**. The release includes the verified
 offline ZIP, checksums and installation notes. Linux/macOS remain
