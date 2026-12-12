@@ -42,7 +42,7 @@ isolation, provider service availability, arbitrary hooks/extensions, all versio
 or every authentication flow. Gemini continuation remains unverified; Copilot
 continuation remains disabled because no working installed CLI was found.
 
-## Herdr 0.1.21 (0.2.0-rc.1) — 2026-12-12
+## Herdr 0.1.21 (0.2.0) — 2026-12-12
 
 Same method as above, with the installed Herdr 0.1.21 / core 0.1.23 under a new
 `HERDR_APP_HOME` (`.dev/a21`), `HC_SESSION=hub-native-0121`, the disposable
@@ -60,9 +60,23 @@ by `tests/panel.test.mjs`. The audited wrapper revalidated and started each CLI.
 |---|---|---|---|
 | Codex | 0.164.0 | Native thread resumed in the recorded cwd; `CONTINUITY_OK` | `/v1/responses`, 13 messages, history loaded |
 | OpenCode | 1.3.17 | Native session resumed; `CONTINUITY_OK` | `/v1/chat/completions`, 8 messages, history loaded |
-| Claude Code | 2.1.346 installed | Refused: executable changed; 2.1.346 is not the researched 2.1.322 | — |
-| Pi | 1.1.0 | Refused: conservative Node ownership check (other Node processes running) | — |
+| Claude Code | 2.1.346 | Native session resumed in the recorded cwd; `CONTINUITY_OK` | `/v1/messages`, 11 messages, history loaded |
+| Pi | 1.1.0 | Native session resumed; `CONTINUITY_OK` | `/v1/chat/completions`, 8 messages, history loaded |
 | Gemini | — | Not attempted; Windows continuation remains unverified | — |
+
+Claude and Pi were first refused, as designed: Claude because the installed
+executable had changed to 2.1.346, outside the researched 2.1.322, and Pi because
+the conservative Node check saw a Node process it could not rule out. Claude 2.1.346 was then researched: `--resume <session-id>` and
+`CLAUDE_CONFIG_DIR` are unchanged, and its transcripts keep the 2.x format. Hub
+now accepts 2.1.322 and 2.1.346 only. Running Claude Code sessions on the test
+machine use the installed `claude.exe`, which the ownership check rightly treats
+as a possible owner, so the disposable profile used a byte-identical copy of the
+2.1.346 binary in `.dev/native-lab/bin`; `verify-version` stamped that copy. After
+the resume, Hub re-read the transcript 2.1.346 had appended to (source version
+2.1.346, format supported). When Pi was rerun, no running Node process matched the check. With
+each agent still running, a second resume request was refused by the
+active-process check. Claude showed its own autocompact notice and Pi its update
+notice; neither was applied.
 
 Codex also sent its usual 4-message side request without history, as in the
 0.1.15 run. OpenCode raised its own update prompt despite the disable flag; it was
