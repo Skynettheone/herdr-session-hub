@@ -1,6 +1,6 @@
 # Using Session Hub
 
-Version 0.1.0 stable supports Windows 11 x64 with Herdr 0.1.15. Candidate 0.2.0-rc.1 targets Herdr 0.1.21. Claude, Codex,
+Version 0.2.0 stable supports Windows 11 x64 with Herdr 0.1.21; 0.1.0 supports Herdr 0.1.15. Claude, Codex,
 Pi, OpenCode and Gemini passed native continuation with disposable histories and
 a loopback model fixture. Herdr update/rollback passed in an isolated installation.
 Linux/macOS builds are 0.1.0-experimental.1 with continuation disabled. Distinct
