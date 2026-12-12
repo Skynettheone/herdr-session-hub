@@ -1,8 +1,9 @@
 # Release and gallery checklist
 
-Current status: **[Windows 0.2.0](https://github.com/Skynettheone/herdr-session-hub/releases/tag/v0.2.0)**
+Current status: **[Windows 0.2.1](https://github.com/Skynettheone/herdr-session-hub/releases/tag/v0.2.1)**
 for Herdr 0.1.21 is the latest stable release, published under the user's explicit
-approval after the [0.2.0-rc.1](https://github.com/Skynettheone/herdr-session-hub/releases/tag/v0.2.0-rc.1)
+approval. It follows [0.2.0](https://github.com/Skynettheone/herdr-session-hub/releases/tag/v0.2.0),
+which came after the [0.2.0-rc.1](https://github.com/Skynettheone/herdr-session-hub/releases/tag/v0.2.0-rc.1)
 pre-release. **[Windows 0.1.0](https://github.com/Skynettheone/herdr-session-hub/releases/tag/v0.1.0)**
 remains available for Herdr 0.1.15. Linux/macOS remain **0.1.0-experimental.1**,
 releaseReady=false, with continuation disabled and no attached stable-release
