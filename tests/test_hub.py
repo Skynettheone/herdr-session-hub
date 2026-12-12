@@ -609,6 +609,15 @@ class HubTests(unittest.TestCase):
                 with patch.object(hub.subprocess, "run", return_value=hub.subprocess.CompletedProcess([], 0, output, b"")):
                     self.assertIs(hub.rpc(store, {"action": "verify-version", "profile": p["id"]})["verified"], expected)
 
+    def test_verify_version_accepts_only_researched_pi_builds(self):
+        p, _ = self.provider("pi")
+        with hub.Store(self.state) as store:
+            self.scan(store, p)
+            for output, expected in ((b"1.1.0", True), (b"1.10.0", True), (b"1.10.1", False),
+                                     (b"1.100.0", False), (b"11.10.0", False)):
+                with patch.object(hub.subprocess, "run", return_value=hub.subprocess.CompletedProcess([], 0, output, b"")):
+                    self.assertIs(hub.rpc(store, {"action": "verify-version", "profile": p["id"]})["verified"], expected)
+
     def test_unsupported_versions_and_untrusted_project(self):
         p, path = self.provider()
         data = path.read_bytes().replace(b"2.1.322", b"9.0.000")
