@@ -1,5 +1,35 @@
 # Release preparation report — 2026-12-12
 
+## Windows 0.2.0 publication
+
+The user explicitly authorized publication. Release
+[v0.2.0](https://github.com/Skynettheone/herdr-session-hub/releases/tag/v0.2.0)
+was published at **2026-12-12T04:29:56Z** as the latest stable Windows-only release
+for Herdr 0.1.21. `version.json` records `channel: stable` and `releaseReady: true`,
+and the bundle was built by `scripts/build-release.ps1` without `-AllowUnverified`.
+
+Stable followed native acceptance of Claude Code 2.1.346 and Pi 1.1.0 on Herdr
+0.1.21 (NATIVE_ACCEPTANCE.md), joining Codex and OpenCode. Hub now accepts Claude
+Code 2.1.322 and 2.1.346.
+
+The tag targets `2e0a10a`, where platform CI (Windows, Linux, macOS) and CodeQL
+passed, with zero open code-scanning alerts. The build ran ruff, 112 helper tests
+(12 skipped), the panel tests, `herdr-app check` on Herdr 0.1.21 and the package
+integrity checks before and after a fresh extraction (59 allowlisted files). The
+ZIP was then installed into a disposable Herdr home with its bundled wheels; a
+sentinel layout was untouched.
+
+Four assets were uploaded, then downloaded again and compared byte for byte;
+`sha256sum -c SHA256SUMS.txt` passes. No experimental OS assets, provider data,
+local state or credentials were uploaded.
+
+| Published asset | SHA-256 |
+|---|---|
+| herdr-session-hub-0.2.0-windows-x64-20261212042403.zip | `65adb147be73a3892e2e30765fc1eb7cd1888aeef31c0b9f11440cd6a40f5653` |
+| herdr-session-hub-0.2.0-windows-x64-20261212042403.zip.sha256 | `0f50941135e8dd168d965fb7d27e500df92b66e049be9da57aa9e5dd7c0a1c52` |
+| SHA256SUMS.txt | `09c1ac2a81929c1dda6c5d27a7d33b32c6cf5d0f064d98bf9a95eb8c0e8fbc03` |
+| RELEASE_NOTES.md | `df844749e2b291aafb69ea1d3b1da04ced61153c23b32cae0605055dd8dbb5a0` |
+
 ## Windows 0.2.0-rc.1 pre-release
 
 The user explicitly authorized publication. Release
@@ -29,8 +59,7 @@ were uploaded.
 | SHA256SUMS.txt | `b31547171cb535ddb3b283f99e828caae4b8dad7b96f957f8e9db7ffd014aa57` |
 | RELEASE_NOTES.md | `80f18a2490aeaef3c914ce775e554583906ffcd24fc8597341c1d8ff06dd923e` |
 
-Before 0.2.0 stable: research Claude Code 2.1.346 and accept Pi continuation on
-Herdr 0.1.21 (see NATIVE_ACCEPTANCE.md).
+Superseded as the latest release by 0.2.0 above.
 
 # Release preparation report — 2026-11-12
 
