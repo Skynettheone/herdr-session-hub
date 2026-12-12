@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.2.1 - 2026-12-12
 
 - Accept Pi 1.10.0 for continuation, alongside 1.1.0: `--session`, its
   environment variables and session format 3 are unchanged. Pi 1.10.0 passed

@@ -1,6 +1,6 @@
 # Herdr Session Hub
 
-Release 0.2.0 is stable for Windows 11 x64 with Herdr 0.1.21; 0.1.0 remains for Herdr 0.1.15. macOS and Linux are experimental,
+Release 0.2.1 is stable for Windows 11 x64 with Herdr 0.1.21; 0.1.0 remains for Herdr 0.1.15. macOS and Linux are experimental,
 with native session continuation disabled. Browse, search and preview local agent
 histories in one native History and Usage panel beside Files and Changes.
 Organize without editing originals, continue verified Windows sessions in their
@@ -93,7 +93,7 @@ Offline wheels and platform installers accompany the mod in install bundles.
 
 - Windows continuation is verified for Claude 2.1.322, Codex 0.164.0, Pi 1.1.0,
   OpenCode 1.3.17 and Gemini 0.49.0 with Herdr 0.1.15/core 0.1.20 (0.1.0).
-  0.2.0 gates continuation to Herdr 0.1.21, where Claude 2.1.346, Codex 0.164.0,
+  0.2.x gates continuation to Herdr 0.1.21, where Claude 2.1.346, Codex 0.164.0,
   OpenCode 1.3.17 and Pi 1.1.0 / 1.10.0 are accepted. Claude 2.1.322 and 2.1.346
   and Pi 1.1.0 and 1.10.0 are the accepted versions of those CLIs.
 - Linux/macOS helper/key-store tests pass, but native Herdr GUI/context acceptance

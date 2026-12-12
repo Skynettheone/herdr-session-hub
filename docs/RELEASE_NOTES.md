@@ -1,3 +1,45 @@
+# Herdr Session Hub 0.2.1
+
+A stable update to 0.2.0 for **Windows 11 x64** with **Herdr 0.1.21**, **Python 3.14 x64** and **PowerShell 7**. For Herdr 0.1.15, stay on 0.1.0.
+
+## What's new
+
+- **Pi 1.10.0.** Hub now continues Pi conversations with Pi 1.10.0, alongside 1.1.0. Pi's `--session` option, its environment variables and its session format are unchanged, and Pi 1.10.0 passed native continuation acceptance on Herdr 0.1.21.
+
+Nothing else changed: the panel, your settings and your Hub metadata carry over from 0.2.0.
+
+## Continuation on Herdr 0.1.21
+
+| Provider | Status |
+|---|---|
+| Claude Code 2.1.346 (and 2.1.322) | Accepted |
+| Codex 0.164.0 | Accepted |
+| OpenCode 1.3.17 | Accepted |
+| Pi 1.10.0 (and 1.1.0) | Accepted |
+| Gemini | Unverified on Windows |
+
+Other CLI versions keep browsing with continuation disabled until they are checked.
+
+## Install or upgrade on Windows
+
+1. Download the **Windows ZIP** and **SHA256SUMS.txt** from this release's Assets.
+2. Check the ZIP's SHA-256, extract it and open PowerShell 7 in the extracted bundle folder.
+3. Close Herdr and run:
+
+```powershell
+pwsh -NoProfile -File scripts/install.ps1 -AppHome "$HOME/.config/herdr-app" -InstallProduction
+```
+
+4. Reopen Herdr and open Session Hub from the command palette (**Session Hub: Search history**), or run `herdr-app do mod.open --name session-hub`.
+
+[Full setup, upgrade and uninstall guide](https://github.com/Skynettheone/herdr-session-hub/blob/main/docs/USER_GUIDE.md)
+
+## Known limits
+
+The known limits of 0.2.0 still apply; see its notes below.
+
+---
+
 # Herdr Session Hub 0.2.0
 
 The stable release for **Windows 11 x64** with **Herdr 0.1.21**, **Python 3.14 x64** and **PowerShell 7**. For Herdr 0.1.15, stay on 0.1.0.
