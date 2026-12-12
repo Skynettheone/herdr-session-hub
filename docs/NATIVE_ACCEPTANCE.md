@@ -62,6 +62,7 @@ by `tests/panel.test.mjs`. The audited wrapper revalidated and started each CLI.
 | OpenCode | 1.3.17 | Native session resumed; `CONTINUITY_OK` | `/v1/chat/completions`, 8 messages, history loaded |
 | Claude Code | 2.1.346 | Native session resumed in the recorded cwd; `CONTINUITY_OK` | `/v1/messages`, 11 messages, history loaded |
 | Pi | 1.1.0 | Native session resumed; `CONTINUITY_OK` | `/v1/chat/completions`, 8 messages, history loaded |
+| Pi | 1.10.0 | Same session resumed after `pi update`; `CONTINUITY_OK` | `/v1/chat/completions`, 10 messages, history loaded |
 | Gemini | — | Not attempted; Windows continuation remains unverified | — |
 
 Claude and Pi were first refused, as designed: Claude because the installed
@@ -77,6 +78,13 @@ the resume, Hub re-read the transcript 2.1.346 had appended to (source version
 each agent still running, a second resume request was refused by the
 active-process check. Claude showed its own autocompact notice and Pi its update
 notice; neither was applied.
+
+Pi was later updated to 1.10.0 with its own `pi update --self`; its managed install
+keeps 1.1.0 beside it. `--session <path|id>`, `PI_CODING_AGENT_DIR`,
+`PI_CODING_AGENT_SESSION_DIR`, `PI_OFFLINE` and the launcher are unchanged, and
+session files stay at format version 3, so Hub now accepts 1.1.0 and 1.10.0 only.
+The same disposable session resumed under 1.10.0 with its history, Hub re-read it
+afterwards (format 3, supported), and a second resume was refused while Pi ran.
 
 Codex also sent its usual 4-message side request without history, as in the
 0.1.15 run. OpenCode raised its own update prompt despite the disable flag; it was
