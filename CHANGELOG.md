@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.2.0 - 2026-12-12
+
+- Stable release of 0.2.0-rc.1 for Windows 11 x64 and Herdr 0.1.21.
+- Accept Claude Code 2.1.346 for continuation, alongside 2.1.322: `--resume`,
+  `CLAUDE_CONFIG_DIR` and the transcript format are unchanged.
+- Claude Code 2.1.346 and Pi 1.1.0 passed native continuation acceptance on
+  Herdr 0.1.21, joining Codex and OpenCode. Gemini remains unverified on Windows.
+
 ## 0.2.0-rc.1 - 2026-12-12 (candidate)
 
 - Target Herdr 0.1.21. Continuation is gated to `herdr-app 0.1.21`; other versions
