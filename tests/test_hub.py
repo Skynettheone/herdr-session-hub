@@ -600,6 +600,15 @@ class HubTests(unittest.TestCase):
                 with self.assertRaises(hub.HubError):
                     hub.resume_spec(store, row["key"], p["id"], lambda _: False)
 
+    def test_verify_version_accepts_only_researched_claude_builds(self):
+        p, _ = self.provider()
+        with hub.Store(self.state) as store:
+            self.scan(store, p)
+            for output, expected in ((b"2.1.322 (Claude Code)", True), (b"2.1.346 (Claude Code)", True),
+                                     (b"2.1.347 (Claude Code)", False), (b"2.1.3460 (Claude Code)", False)):
+                with patch.object(hub.subprocess, "run", return_value=hub.subprocess.CompletedProcess([], 0, output, b"")):
+                    self.assertIs(hub.rpc(store, {"action": "verify-version", "profile": p["id"]})["verified"], expected)
+
     def test_unsupported_versions_and_untrusted_project(self):
         p, path = self.provider()
         data = path.read_bytes().replace(b"2.1.322", b"9.0.000")
