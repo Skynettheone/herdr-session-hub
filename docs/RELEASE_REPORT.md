@@ -1,5 +1,38 @@
 # Release preparation report — 2026-12-12
 
+## Windows 0.2.1 publication
+
+The user explicitly authorized publication. Release
+[v0.2.1](https://github.com/Skynettheone/herdr-session-hub/releases/tag/v0.2.1)
+was published at **2026-12-12T06:59:57Z** as the latest stable Windows-only release
+for Herdr 0.1.21, replacing 0.2.0 as Latest. `version.json` records
+`channel: stable` and `releaseReady: true`, and the bundle was built by
+`scripts/build-release.ps1` without `-AllowUnverified`.
+
+The only change from 0.2.0 is Pi 1.10.0 continuation (#6), which passed native
+acceptance on Herdr 0.1.21 (NATIVE_ACCEPTANCE.md). Hub now accepts Pi 1.1.0 and
+1.10.0.
+
+The tag targets `6021b60`, where platform CI (Windows, Linux, macOS) passed.
+CodeQL last ran on `6897a24`; `6021b60` changes only documentation and
+`version.json`. There are zero open code-scanning alerts. The build ran ruff, 113
+helper tests (12 skipped), the panel tests, `herdr-app check` on Herdr 0.1.21 and
+the package integrity checks before and after a fresh extraction (59 allowlisted
+files), from a tree identical to `6021b60`. The ZIP was then installed into a
+disposable Herdr home with its bundled wheels; an unrelated sentinel mod was
+untouched.
+
+Four assets were uploaded, then downloaded again and compared byte for byte;
+`sha256sum -c SHA256SUMS.txt` passes. No experimental OS assets, provider data,
+local state or credentials were uploaded.
+
+| Published asset | SHA-256 |
+|---|---|
+| herdr-session-hub-0.2.1-windows-x64-20261212065414.zip | `98d8874c994ad9eefe8ecbe8dfefaad7a21baa9c02cd60a431f2860c3fe7fed0` |
+| herdr-session-hub-0.2.1-windows-x64-20261212065414.zip.sha256 | `aa446a7405f7707889c41cc5d4eebeb42c9101dafe735e862791e161be719bf7` |
+| SHA256SUMS.txt | `c63f187265fe71fa4a8f800437433dc2718d25d53d662273606d5c9bac9d6946` |
+| RELEASE_NOTES.md | `8a483b5e0c61927540441c2060e7dac08ee4b4dd3a9dc63c4fd50307d9e3c6b5` |
+
 ## Windows 0.2.0 publication
 
 The user explicitly authorized publication. Release
