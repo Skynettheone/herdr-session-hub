@@ -1464,7 +1464,7 @@ def rpc(store, req):
         result = subprocess.run([p["executable"], *prefix, "--version"], stdin=subprocess.DEVNULL,
                                 capture_output=True, timeout=8, shell=False, cwd=str(store.root), env=profile_environment(p["env"]))
         version = clean(result.stdout.decode("utf-8", "replace"), 100).strip()
-        expected = {"claude": r"2\.1\.(?:322|346)", "codex": r"0\.164\.0", "opencode": r"1\.3\.17", "pi": r"1\.1\.0", "gemini": r"0\.49\.0", "copilot": r"(?!)"}[p["provider"]]
+        expected = {"claude": r"2\.1\.(?:322|346)", "codex": r"0\.164\.0", "opencode": r"1\.3\.17", "pi": r"1\.(?:1|10)\.0", "gemini": r"0\.49\.0", "copilot": r"(?!)"}[p["provider"]]
         verified = result.returncode == 0 and bool(re.search(r"(?<![\d.])" + expected + r"(?![\d.])", version))
         for item in profiles:
             if item["id"] == p["id"]:
