@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+- Accept Pi 1.10.0 for continuation, alongside 1.1.0: `--session`, its
+  environment variables and session format 3 are unchanged. Pi 1.10.0 passed
+  native continuation acceptance on Herdr 0.1.21.
+
 ## 0.2.0 - 2026-12-12
 
 - Stable release of 0.2.0-rc.1 for Windows 11 x64 and Herdr 0.1.21.

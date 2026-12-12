@@ -127,10 +127,10 @@ Verified Windows CLIs: **Claude Code 2.1.322**, **Codex 0.164.0**, **Pi 1.1.0**,
 (release 0.1.0). Release 0.2.0 gates continuation to Herdr GUI **0.1.21**: it
 passes `herdr-app check`, and its docked header, bare panel, palette tab entries and
 Usage calendar were checked in an isolated Herdr 0.1.21 / core 0.1.23 window.
-Claude Code 2.1.346, Codex 0.164.0, OpenCode 1.3.17 and Pi 1.1.0 continuation
+Claude Code 2.1.346, Codex 0.164.0, OpenCode 1.3.17 and Pi 1.1.0 / 1.10.0 continuation
 passed native acceptance on Herdr 0.1.21 / core 0.1.23 (disposable profiles,
 loopback model, [details](docs/NATIVE_ACCEPTANCE.md#herdr-0121-020--2026-12-12)).
-Hub accepts Claude Code 2.1.322 and 2.1.346; Gemini remains unverified on Windows.
+Hub accepts Claude Code 2.1.322 and 2.1.346, and Pi 1.1.0 and 1.10.0; Gemini remains unverified on Windows.
 Other Herdr versions keep browsing and disable continuation.
 Unknown versions, active ownership and ambiguous identities disable continuation.
 Gemini duplicate snapshots fail closed. Copilot history is experimental;
